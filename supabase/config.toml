@@ -10,3 +10,6 @@ verify_jwt = false
 
 [functions.cypress-events]
 verify_jwt = false
+
+[functions.bases-checagem-webhook]
+verify_jwt = false

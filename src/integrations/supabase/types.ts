@@ -98,6 +98,191 @@ export type Database = {
         }
         Relationships: []
       }
+      bases_checagens: {
+        Row: {
+          checado_em: string
+          conferencia_manual: boolean
+          criado_em: string
+          duracao_ms: number | null
+          execucao_id: string
+          fonte_id: string
+          id: string
+          itens: NonNullable<Json>
+          motivo: string | null
+          observacao: string | null
+          pagina_atualizada_em: string | null
+          status: string
+          tipo_falha: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          checado_em: string
+          conferencia_manual?: boolean
+          criado_em?: string
+          duracao_ms?: number | null
+          execucao_id: string
+          fonte_id: string
+          id?: string
+          itens?: NonNullable<Json>
+          motivo?: string | null
+          observacao?: string | null
+          pagina_atualizada_em?: string | null
+          status: string
+          tipo_falha?: string | null
+        }
+        Update: {
+          checado_em?: string
+          conferencia_manual?: boolean
+          criado_em?: string
+          duracao_ms?: number | null
+          execucao_id?: string
+          fonte_id?: string
+          id?: string
+          itens?: NonNullable<Json>
+          motivo?: string | null
+          observacao?: string | null
+          pagina_atualizada_em?: string | null
+          status?: string
+          tipo_falha?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bases_checagens_fonte_id_fkey"
+            columns: ["fonte_id"]
+            isOneToOne: false
+            referencedRelation: "bases_fontes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bases_fontes: {
+        Row: {
+          ativa: boolean
+          criado_em: string
+          id: string
+          nome: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          criado_em?: string
+          id: string
+          nome: string
+          url: string
+        }
+        Update: {
+          ativa?: boolean
+          criado_em?: string
+          id?: string
+          nome?: string
+          url?: string
+        }
+        Relationships: []
+      }
+      bases_itens: {
+        Row: {
+          assinatura: string | null
+          chave: string
+          detectado_em: string | null
+          fonte_id: string
+          publicado_em: string | null
+          referencia: string | null
+          rotulo: string | null
+          ultima_leitura_ok_em: string | null
+          versao_orcafascio: string | null
+          versao_orcafascio_atualizada_em: string | null
+          versao_orcafascio_atualizada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assinatura?: string | null
+          chave?: string
+          detectado_em?: string | null
+          fonte_id: string
+          publicado_em?: string | null
+          referencia?: string | null
+          rotulo?: string | null
+          ultima_leitura_ok_em?: string | null
+          versao_orcafascio?: string | null
+          versao_orcafascio_atualizada_em?: string | null
+          versao_orcafascio_atualizada_por?: string | null
+        }
+        Update: {
+          assinatura?: string | null
+          chave?: string
+          detectado_em?: string | null
+          fonte_id?: string
+          publicado_em?: string | null
+          referencia?: string | null
+          rotulo?: string | null
+          ultima_leitura_ok_em?: string | null
+          versao_orcafascio?: string | null
+          versao_orcafascio_atualizada_em?: string | null
+          versao_orcafascio_atualizada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bases_itens_fonte_id_fkey"
+            columns: ["fonte_id"]
+            isOneToOne: false
+            referencedRelation: "bases_fontes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bases_versoes: {
+        Row: {
+          assinatura: string
+          chave: string
+          checagem_id: string | null
+          detectado_em: string
+          fonte_id: string
+          id: string
+          publicado_em: string | null
+          referencia: string
+          rotulo: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assinatura: string
+          chave?: string
+          checagem_id?: string | null
+          detectado_em: string
+          fonte_id: string
+          id?: string
+          publicado_em?: string | null
+          referencia: string
+          rotulo?: string | null
+        }
+        Update: {
+          assinatura?: string
+          chave?: string
+          checagem_id?: string | null
+          detectado_em?: string
+          fonte_id?: string
+          id?: string
+          publicado_em?: string | null
+          referencia?: string
+          rotulo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bases_versoes_checagem_id_fkey"
+            columns: ["checagem_id"]
+            isOneToOne: false
+            referencedRelation: "bases_checagens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bases_versoes_fonte_id_fkey"
+            columns: ["fonte_id"]
+            isOneToOne: false
+            referencedRelation: "bases_fontes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       jira_cards: {
         Row: {
           assignee: string | null
