@@ -8,6 +8,9 @@ import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
 import { interpretarSinapi, urlApiSinapi } from "./leitores/sinapi.mjs";
+import { interpretarOrse } from "./leitores/orse.mjs";
+import { interpretarPaginaEmbasa, juntarEmbasa, paginasEmbasa } from "./leitores/embasa.mjs";
+import { interpretarSeinfra, tabelaAtualSeinfra, vigenciaSeinfra } from "./leitores/seinfra.mjs";
 import { LeituraError } from "./util.mjs";
 
 const SICRO_BASE = "https://www.gov.br/dnit/pt-br/x/relatorios-sicro/sudeste";
@@ -193,5 +196,70 @@ describe("SINAPI", () => {
     const u = new URL(urlApiSinapi());
     expect(u.pathname).toBe("/_api/web/lists/getbytitle('Downloads')/Items");
     expect(u.searchParams.get("$filter")).toContain("Categoria/ID eq 888");
+  });
+});
+
+describe("ORSE", () => {
+  const pagina = (...hrefs) => `<html><body><p>Liberada a base de dados do m&ecirc;s de Setembro do ORSE.</p>${hrefs.map((h) => `<a href="${h}">Clique aqui</a>`).join("")}</body></html>`;
+
+  it("lê o mês do arquivo da base mais recente", () => {
+    const r = interpretarOrse(pagina("downloads.asp", "downloads/20260801-00.ORSE", "downloads/20260901-00.ORSE"), "https://orse.cehop.se.gov.br/");
+    expect(r.itens[0]).toMatchObject({ referencia: "2026-09", rotulo: "Setembro/2026", publicadoEm: null });
+    expect(r.observacao).toBeNull();
+  });
+
+  it("revisão do mesmo mês troca a lista de arquivos", () => {
+    const a = interpretarOrse(pagina("downloads/20260901-00.ORSE"), "https://o/");
+    const b = interpretarOrse(pagina("downloads/20260901-01.ORSE"), "https://o/");
+    expect(a.itens[0].arquivos).not.toEqual(b.itens[0].arquivos);
+  });
+
+  it("sem link de base é falha de leitura", () => {
+    expect(() => interpretarOrse(pagina("downloads.asp"), "https://o/")).toThrow(LeituraError);
+  });
+});
+
+describe("EMBASA", () => {
+  const home = `<ul><li><a href="/fornecedores/semestres">Semestres</a><ul>
+    <li><a href="/2026.11">2026.1</a></li><li><a href="/559">2026</a></li><li><a href="/2025.1">2025</a></li></ul></li></ul>`;
+  const tabela = (mes, ano, sufixo = "") =>
+    `<main><p>TABELA DE REFERÊNCIA DE PREÇOS – EMBASA (DATA BASE – ${mes} ${ano})</p>
+     <a href="/documents/d/guest/fator-m${sufixo}">Fator M</a></main>`;
+
+  it("lê só as páginas do ano mais recente do menu", () => {
+    expect(paginasEmbasa(home, "https://www.embasa.ba.gov.br/").map((p) => p.rotulo)).toEqual(["2026.1", "2026"]);
+  });
+
+  it("fica com a maior data base entre as páginas", () => {
+    const r = juntarEmbasa([
+      interpretarPaginaEmbasa(tabela("JUNHO", 2026, "-r2"), "https://e/2026.11"),
+      interpretarPaginaEmbasa(tabela("JANEIRO", 2026), "https://e/559"),
+    ]);
+    expect(r.itens[0]).toMatchObject({ referencia: "2026-06", rotulo: "Junho/2026" });
+    expect(r.itens[0].arquivos).toEqual(["Fator M|/documents/d/guest/fator-m-r2"]);
+  });
+
+  it("página sem data base ou menu sem semestres é falha de leitura", () => {
+    expect(() => interpretarPaginaEmbasa("<main>Página não encontrada</main>", "https://e/x")).toThrow(LeituraError);
+    expect(() => paginasEmbasa("<ul></ul>", "https://e/")).toThrow(LeituraError);
+  });
+});
+
+describe("SEINFRA", () => {
+  const custos = `<a href="https://sin/onerada">Tabela 028 Sem Desoneração</a><a href="https://sin/desonerada">Tabela 028.1 Com Desoneração</a>`;
+  const anteriores = `<table><tr><td>Tabela</td><td>Insumos</td><td>Vigência</td></tr>
+    <tr><td>028</td><td>028 SEM DESONERAÇÃO</td><td>24/10/2023 atual</td></tr>
+    <tr><td>027</td><td>027 SEM DESONERAÇÃO</td><td>30/03/2021 a 23/10/2023</td></tr></table>`;
+
+  it("versão é o número da tabela; referência é o mês do início da vigência", () => {
+    const tabela = tabelaAtualSeinfra(custos, "https://www.ce.gov.br/seinfra/tabela-de-custos/");
+    expect(tabela.atual).toBe("028");
+    const r = interpretarSeinfra(tabela, vigenciaSeinfra(anteriores, "https://x/", tabela.atual));
+    expect(r.itens[0]).toMatchObject({ referencia: "2023-10", rotulo: "Tabela 028", publicadoEm: "2023-10-24" });
+  });
+
+  it("tabela nova sem vigência publicada é falha de leitura", () => {
+    expect(() => vigenciaSeinfra(anteriores, "https://x/", "029")).toThrow(LeituraError);
+    expect(() => tabelaAtualSeinfra("<p>em manutenção</p>", "https://x/")).toThrow(LeituraError);
   });
 });

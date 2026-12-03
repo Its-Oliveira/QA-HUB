@@ -7,20 +7,15 @@ import { interpretarIopes } from "./leitores/iopes.mjs";
 import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
-import { interpretarSinapi, urlApiSinapi } from "./leitores/sinapi.mjs";
+import { interpretarOrse } from "./leitores/orse.mjs";
+import { interpretarPaginaEmbasa, juntarEmbasa, paginasEmbasa } from "./leitores/embasa.mjs";
+import { interpretarSeinfra, tabelaAtualSeinfra, vigenciaSeinfra } from "./leitores/seinfra.mjs";
+// SINAPI: leitor pronto em ./leitores/sinapi.mjs, mas fora da rodada: a CAIXA nega acesso (403)
+// aos servidores do GitHub. Fica para conferência manual.
 
 const SICRO = "https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/custos-referenciais/sistemas-de-custos/sicro/relatorios/relatorios-sicro";
 
 export const FONTES = [
-  {
-    id: "sinapi",
-    nome: "SINAPI",
-    url: "https://www.caixa.gov.br/site/Paginas/downloads.aspx#categoria_888",
-    async coletar(http) {
-      // Mesma consulta que a página de downloads faz no navegador para listar a categoria.
-      return interpretarSinapi(await http.texto(urlApiSinapi(), { headers: { Accept: "application/json;odata=verbose" } }));
-    },
-  },
   {
     id: "sicro-sudeste",
     nome: "SICRO (Sudeste)",
@@ -82,6 +77,37 @@ export const FONTES = [
         method: "POST", headers: json, body: JSON.stringify({ year: ano, categories: cfg.categorias, language: "pt_BR", published: true }),
       }));
       return interpretarCaern(arquivos, cfg.modificada);
+    },
+  },
+  {
+    id: "orse",
+    nome: "ORSE",
+    url: "https://orse.cehop.se.gov.br/",
+    async coletar(http) {
+      return interpretarOrse(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "embasa",
+    nome: "EMBASA",
+    url: "https://www.embasa.ba.gov.br/", // o menu "Semestres" está no cabeçalho de todas as páginas
+    async coletar(http) {
+      const paginas = paginasEmbasa(await http.texto(this.url), this.url);
+      const lidas = [];
+      for (const p of paginas) lidas.push(interpretarPaginaEmbasa(await http.texto(p.href), p.href));
+      return juntarEmbasa(lidas);
+    },
+  },
+  {
+    // O servidor não envia o certificado intermediário: o workflow aponta NODE_EXTRA_CA_CERTS
+    // para scripts/bases/certificados/intermediarios.pem (rodada local precisa do mesmo).
+    id: "seinfra",
+    nome: "SEINFRA-CE",
+    url: "https://www.ce.gov.br/seinfra/tabela-de-custos/",
+    async coletar(http) {
+      const tabela = tabelaAtualSeinfra(await http.texto(this.url), this.url);
+      const anteriores = "https://www.ce.gov.br/seinfra/tabela-de-custos-2/anteriores-old/";
+      return interpretarSeinfra(tabela, vigenciaSeinfra(await http.texto(anteriores), anteriores, tabela.atual));
     },
   },
 ];

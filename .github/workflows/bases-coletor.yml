@@ -62,6 +62,8 @@ jobs:
         env:
           BASES_WEBHOOK_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-checagem-webhook
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+          # Intermediário público que o servidor da SEINFRA-CE não envia (ver o arquivo).
+          NODE_EXTRA_CA_CERTS: scripts/bases/certificados/intermediarios.pem
         run: node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
 
       - name: Salvar estado

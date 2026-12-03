@@ -110,9 +110,28 @@ export function criarHttp({ fetchImpl = fetch, esperar = (ms) => new Promise((r)
       const r = await baixar(url, opcoes);
       if ([401, 403, 407, 429, 451].includes(r.status)) throw new AcessoNegadoError(`acesso negado (HTTP ${r.status}) em ${new URL(url).host}`);
       if (!r.ok) throw new Error(`HTTP ${r.status} em ${new URL(url).host}`);
-      return r.text();
+      return decodificar(new Uint8Array(await r.arrayBuffer()), r.headers.get("content-type"));
     },
   };
+}
+
+/**
+ * Texto da resposta no charset certo: o do cabeçalho, senão o do <meta> da página, senão UTF-8.
+ * Sites antigos (ORSE) ainda servem ISO-8859-1.
+ */
+export function decodificar(bytes, contentType) {
+  const doCabecalho = contentType?.match(/charset=["']?([\w-]+)/i)?.[1];
+  const inicio = new TextDecoder("latin1").decode(bytes.slice(0, 2048));
+  const doMeta = inicio.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1];
+  for (const charset of [doCabecalho, doMeta]) {
+    if (!charset) continue;
+    try {
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      /* charset desconhecido: tenta o próximo */
+    }
+  }
+  return new TextDecoder("utf-8").decode(bytes);
 }
 
 /** Compara a leitura com o estado anterior e decide o status da fonte. */

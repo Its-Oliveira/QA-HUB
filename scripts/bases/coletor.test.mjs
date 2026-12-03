@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { avaliar, checarFonte, criarHttp, enviarResultado, AcessoNegadoError } from "./coletor.mjs";
+import { avaliar, checarFonte, criarHttp, decodificar, enviarResultado, AcessoNegadoError } from "./coletor.mjs";
 import { robotsPermite } from "./robots.mjs";
 import { LeituraError } from "./util.mjs";
 
@@ -136,5 +136,15 @@ describe("criarHttp: redirecionamento com cookie", () => {
     });
     expect(await http.texto("https://s/p")).toBe("ok");
     expect(vistos.slice(-2)).toEqual([["https://s/p", null], ["https://s/p", "security=true"]]);
+  });
+});
+
+describe("decodificar", () => {
+  const latin1 = new Uint8Array([...Buffer.from("<meta charset=iso-8859-1>Or", "latin1"), 0xe7, 0x61]);
+  it("usa o charset do <meta> quando o cabeçalho não diz", () => {
+    expect(decodificar(latin1, "text/html")).toContain("Orça");
+  });
+  it("sem charset, lê como UTF-8", () => {
+    expect(decodificar(new TextEncoder().encode("Orça"), null)).toBe("Orça");
   });
 });

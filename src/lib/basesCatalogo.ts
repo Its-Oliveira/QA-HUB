@@ -15,10 +15,13 @@ export interface BaseCatalogo {
   local: string;
   versaoOrcafascio: string;
   fonte?: { id: string; chave?: string };
+  /** A versão é o número da tabela ("028"), não um mês: a SEINFRA-CE. O coletor manda o
+   * número no rótulo ("Tabela 028") e o mês do início da vigência como referência. */
+  versaoPorTabela?: boolean;
 }
 
 export const CATALOGO: BaseCatalogo[] = [
-  { regiao: "Nacional", nome: "SINAPI", local: "São Paulo - SP", versaoOrcafascio: "2026-03", fonte: { id: "sinapi" } },
+  { regiao: "Nacional", nome: "SINAPI", local: "São Paulo - SP", versaoOrcafascio: "2026-03" },
   { regiao: "Nacional", nome: "SICRO3", local: "São Paulo - SP", versaoOrcafascio: "2026-07", fonte: { id: "sicro-sudeste", chave: "SP" } },
   { regiao: "Nacional", nome: "SBC", local: "SPO - São Paulo - SP", versaoOrcafascio: "2026-10" },
 
@@ -33,10 +36,10 @@ export const CATALOGO: BaseCatalogo[] = [
   { regiao: "Sudeste", nome: "EMOP", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2026-03" },
   { regiao: "Sudeste", nome: "SCO", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2025-11" },
 
-  { regiao: "Nordeste", nome: "ORSE", local: "Sergipe - SE", versaoOrcafascio: "2025-12" },
-  { regiao: "Nordeste", nome: "SEINFRA", local: "Ceará - CE", versaoOrcafascio: "028" },
+  { regiao: "Nordeste", nome: "ORSE", local: "Sergipe - SE", versaoOrcafascio: "2025-12", fonte: { id: "orse" } },
+  { regiao: "Nordeste", nome: "SEINFRA", local: "Ceará - CE", versaoOrcafascio: "028", fonte: { id: "seinfra" }, versaoPorTabela: true },
   { regiao: "Nordeste", nome: "CAEMA", local: "Maranhão - MA", versaoOrcafascio: "2019-12" },
-  { regiao: "Nordeste", nome: "EMBASA", local: "Bahia - BA", versaoOrcafascio: "2025-06" },
+  { regiao: "Nordeste", nome: "EMBASA", local: "Bahia - BA", versaoOrcafascio: "2025-06", fonte: { id: "embasa" } },
   { regiao: "Nordeste", nome: "CAERN", local: "Rio Grande do Norte - RN", versaoOrcafascio: "2026-01", fonte: { id: "caern" } },
   { regiao: "Nordeste", nome: "COMPESA", local: "Pernambuco - PE", versaoOrcafascio: "2024-07" },
 
@@ -68,9 +71,34 @@ export function montarCatalogo(linhas: Linha[], catalogo: BaseCatalogo[] = CATAL
       return { base, linha: null, situacao: "sem_automacao", versaoOrcafascio: base.versaoOrcafascio, versaoDoCatalogo: true };
     }
     const informada = linha.item?.versao_orcafascio ?? null;
+    if (base.versaoPorTabela && linha.item) return porTabela(base, linha, informada);
     const doCatalogo = !informada && /^\d{4}-\d{2}$/.test(base.versaoOrcafascio);
     const versao = informada ?? (doCatalogo ? base.versaoOrcafascio : null);
     const situacao = linha.item ? situacaoDoItem({ ...linha.item, versao_orcafascio: versao }) : linha.situacao;
     return { base, linha, situacao, versaoOrcafascio: versao, versaoDoCatalogo: doCatalogo };
   });
+}
+
+/** "Tabela 028" → "028". */
+export const numeroDaTabela = (rotulo: string | null | undefined) => rotulo?.match(/Tabela\s+(\S+)/i)?.[1] ?? null;
+
+/**
+ * Base versionada por número de tabela. Sem versão informada na tela, compara o número do
+ * catálogo com o lido. Informada (pelo "Marcar como importada", que grava a referência),
+ * compara pela referência e mostra o número da tabela quando é a mesma.
+ */
+function porTabela(base: BaseCatalogo, linha: Linha, informada: string | null): LinhaCatalogo {
+  const item = linha.item!;
+  const lida = numeroDaTabela(item.rotulo);
+  if (!informada) {
+    return {
+      base, linha, versaoOrcafascio: base.versaoOrcafascio, versaoDoCatalogo: true,
+      situacao: lida === base.versaoOrcafascio ? "em_dia" : "nova_versao",
+    };
+  }
+  return {
+    base, linha, versaoDoCatalogo: false,
+    versaoOrcafascio: informada === item.referencia && lida ? lida : informada,
+    situacao: situacaoDoItem(item),
+  };
 }

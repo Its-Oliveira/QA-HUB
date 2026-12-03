@@ -26,7 +26,7 @@ describe("catálogo", () => {
   it("segue a ordem de regiões do OrçaFascio", () => {
     const ordem = CATALOGO.map((b) => REGIOES.indexOf(b.regiao));
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
-    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual(["SINAPI", "SICRO3", "IOPES", "SUDECAP", "CAERN", "AGETOP CIVIL", "DERPR"]);
+    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual(["SICRO3", "IOPES", "SUDECAP", "ORSE", "SEINFRA", "EMBASA", "CAERN", "AGETOP CIVIL", "DERPR"]);
   });
 });
 
@@ -58,5 +58,27 @@ describe("montarCatalogo", () => {
     const comInformada = montarLinhas(fontes, [item({ fonte_id: "sudecap", versao_orcafascio: "2026-07", versao_orcafascio_atualizada_em: "2026-12-04T00:00:00Z" })], []);
     const [, , sudecap] = montarCatalogo(comInformada, catalogo);
     expect(sudecap).toMatchObject({ situacao: "em_dia", versaoOrcafascio: "2026-07", versaoDoCatalogo: false });
+  });
+});
+
+describe("base versionada por tabela (SEINFRA)", () => {
+  const catalogo: BaseCatalogo[] = [
+    { regiao: "Nordeste", nome: "SEINFRA", local: "CE", versaoOrcafascio: "028", fonte: { id: "seinfra" }, versaoPorTabela: true },
+  ];
+  const fontesSeinfra = [{ id: "seinfra", nome: "SEINFRA-CE", url: "https://c", ativa: true }];
+  const lida = (over: Partial<Item> = {}) =>
+    montarLinhas(fontesSeinfra, [item({ fonte_id: "seinfra", referencia: "2023-10", rotulo: "Tabela 028", ...over })], []);
+
+  it("mesma tabela do catálogo está em dia", () => {
+    expect(montarCatalogo(lida(), catalogo)[0]).toMatchObject({ situacao: "em_dia", versaoOrcafascio: "028" });
+  });
+
+  it("tabela nova é nova versão", () => {
+    expect(montarCatalogo(lida({ referencia: "2026-12", rotulo: "Tabela 029" }), catalogo)[0].situacao).toBe("nova_versao");
+  });
+
+  it("depois de marcar como importada, mostra o número da tabela", () => {
+    const [c] = montarCatalogo(lida({ versao_orcafascio: "2023-10", versao_orcafascio_atualizada_em: "2026-12-04T00:00:00Z" }), catalogo);
+    expect(c).toMatchObject({ situacao: "em_dia", versaoOrcafascio: "028", versaoDoCatalogo: false });
   });
 });
