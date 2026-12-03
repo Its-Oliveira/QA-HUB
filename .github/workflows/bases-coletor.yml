@@ -2,7 +2,8 @@ name: Bases de preços - checagem diária
 
 # Monitor de bases: lê as páginas públicas das fontes, mostra o resultado no resumo do job
 # e envia para a Edge Function bases-checagem-webhook do QA Hub.
-# Secrets usados: VITE_SUPABASE_URL (já existente) e BASES_WEBHOOK_SECRET.
+# Secret usado: BASES_WEBHOOK_SECRET (secret do repositório). O endereço do Supabase é público
+# (project_id em supabase/config.toml e no bundle do site), por isso fica aqui.
 on:
   schedule:
     - cron: "0 11 * * *" # 08:00 em Brasília
@@ -42,11 +43,9 @@ jobs:
 
       - name: Coletar e enviar ao QA Hub
         env:
-          SB_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          BASES_WEBHOOK_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-checagem-webhook
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
-        run: |
-          if [ -n "$SB_URL" ]; then export BASES_WEBHOOK_URL="${SB_URL%/}/functions/v1/bases-checagem-webhook"; fi
-          node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
+        run: node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
 
       - name: Salvar estado
         if: always() && hashFiles('saida-bases/estado.json') != ''
