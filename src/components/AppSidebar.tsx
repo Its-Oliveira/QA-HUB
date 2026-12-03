@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { LayoutDashboard, CreditCard, Bell, FlaskConical, Cog, LogOut, BarChart3, Zap, Menu } from "lucide-react";
+import { LayoutDashboard, CreditCard, Bell, FlaskConical, Cog, LogOut, BarChart3, Zap, Menu, Database } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +11,7 @@ const navItems = [
   { label: "Lembretes", path: "/lembretes", icon: Bell },
   { label: "Testes", path: "/testes", icon: FlaskConical },
   { label: "Automação de Testes", path: "/automacao-testes", icon: Zap },
+  { label: "Bases de Preços", path: "/bases", icon: Database },
   { label: "Relatórios", path: "/reports", icon: BarChart3 },
 ];
 
