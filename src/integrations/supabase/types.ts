@@ -24,6 +24,7 @@ export type Database = {
           id: string
           workflow_id: string
         }
+        ComputedFields: never
         Insert: {
           actor: string
           actor_id?: string | null
@@ -48,17 +49,18 @@ export type Database = {
         Row: {
           expires_at: string
           key: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           key: string
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           expires_at?: string
           key?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -73,6 +75,7 @@ export type Database = {
           test_file: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           feature?: string | null
@@ -103,7 +106,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
-          issue_links: Json
+          issue_links: NonNullable<Json>
           jira_synced: boolean
           key: string
           priority: string
@@ -112,6 +115,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assignee?: string | null
           assignee_avatar?: string | null
@@ -119,7 +123,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
-          issue_links?: Json
+          issue_links?: NonNullable<Json>
           jira_synced?: boolean
           key: string
           priority?: string
@@ -135,7 +139,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
-          issue_links?: Json
+          issue_links?: NonNullable<Json>
           jira_synced?: boolean
           key?: string
           priority?: string
@@ -161,6 +165,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           completed?: boolean
@@ -203,6 +208,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           documentation?: string | null
@@ -246,6 +252,7 @@ export type Database = {
           updated_at: string
           video: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -302,11 +309,11 @@ export type Database = {
           duration_ms: number | null
           environment: string
           failed: number | null
-          failures: Json
+          failures: NonNullable<Json>
           finished_at: string | null
           github_run_id: string | null
           id: string
-          jobs: Json
+          jobs: NonNullable<Json>
           passed: number | null
           report_url: string | null
           skipped: number | null
@@ -318,6 +325,7 @@ export type Database = {
           workflow_id: string | null
           workflow_name: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           branch: string
@@ -327,11 +335,11 @@ export type Database = {
           duration_ms?: number | null
           environment: string
           failed?: number | null
-          failures?: Json
+          failures?: NonNullable<Json>
           finished_at?: string | null
           github_run_id?: string | null
           id?: string
-          jobs?: Json
+          jobs?: NonNullable<Json>
           passed?: number | null
           report_url?: string | null
           skipped?: number | null
@@ -352,11 +360,11 @@ export type Database = {
           duration_ms?: number | null
           environment?: string
           failed?: number | null
-          failures?: Json
+          failures?: NonNullable<Json>
           finished_at?: string | null
           github_run_id?: string | null
           id?: string
-          jobs?: Json
+          jobs?: NonNullable<Json>
           passed?: number | null
           report_url?: string | null
           skipped?: number | null
@@ -379,7 +387,10 @@ export type Database = {
         Args: { local_id: string; run_id: string }
         Returns: undefined
       }
-      cleanup_old_completed_reminders: { Args: never; Returns: undefined }
+      cleanup_old_completed_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
