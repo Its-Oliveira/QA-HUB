@@ -152,6 +152,24 @@ export function tabelaMarkdown(resultados) {
   return linhas.join("\n");
 }
 
+/**
+ * Envia o resultado para a Edge Function bases-checagem-webhook. Sem URL ou segredo
+ * configurados, não envia (rodada local). Erro no envio lança exceção.
+ */
+export async function enviarResultado(payload, { url, segredo, fetchImpl = fetch } = {}) {
+  if (!url || !segredo) return { enviado: false, motivo: "BASES_WEBHOOK_URL ou BASES_WEBHOOK_SECRET não configurado" };
+  const resp = await fetchImpl(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Webhook-Secret": segredo },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const corpo = await resp.text();
+  if (!resp.ok) throw new Error(`envio ao QA Hub falhou: HTTP ${resp.status} ${corpo.slice(0, 300)}`);
+  const json = JSON.parse(corpo);
+  return { enviado: true, gravadas: json.gravadas, ignoradas: json.ignoradas ?? [] };
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -179,14 +197,35 @@ async function main() {
     if (r.status !== "falhou") novoEstado.fontes[r.id] = { itens: r.itens.map(({ mudou, anterior, ...i }) => i), assinaturaGeral: r.assinaturaGeral, ultimaLeituraOk: r.checadoEm };
   }
 
+  const payload = {
+    execucao_id: process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`,
+    geradoEm: new Date().toISOString(),
+    requisicoes: http.requisicoes,
+    resultados,
+  };
   mkdirSync(values.saida, { recursive: true });
-  writeFileSync(join(values.saida, "resultado.json"), JSON.stringify({ geradoEm: new Date().toISOString(), requisicoes: http.requisicoes, resultados }, null, 2));
-  mkdirSync(dirname(values.estado), { recursive: true });
-  writeFileSync(values.estado, JSON.stringify(novoEstado, null, 2));
+  writeFileSync(join(values.saida, "resultado.json"), JSON.stringify(payload, null, 2));
 
-  const md = `## Bases de preços: checagem de ${new Date().toISOString().slice(0, 10)}\n\n${tabelaMarkdown(resultados)}\n\n${http.requisicoes} requisições no total.\n`;
+  const md = `## Bases de preços: checagem de ${payload.geradoEm.slice(0, 10)}\n\n${tabelaMarkdown(resultados)}\n\n${http.requisicoes} requisições no total.\n`;
   console.log("\n" + md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+
+  // O estado só avança depois que o QA Hub recebeu o resultado; se o envio falhar,
+  // a próxima rodada ainda vê a mudança como "mudou" e reenvia.
+  const envio = await enviarResultado(payload, { url: process.env.BASES_WEBHOOK_URL, segredo: process.env.BASES_WEBHOOK_SECRET });
+  if (envio.enviado) {
+    console.log(`Enviado ao QA Hub: ${envio.gravadas} fonte(s) gravada(s)${envio.ignoradas.length ? `, ignoradas: ${envio.ignoradas.join(", ")}` : ""}.`);
+    if (envio.ignoradas.length) console.log(`::warning title=Fontes não cadastradas::${envio.ignoradas.join(", ")}`);
+  } else {
+    console.log(`Não enviado ao QA Hub: ${envio.motivo}.`);
+    // No Actions sem envio, o estado não avança: assim a primeira rodada configurada grava as versões atuais.
+    if (process.env.GITHUB_ACTIONS) {
+      console.log(`::warning title=Envio ao QA Hub::${envio.motivo}`);
+      return;
+    }
+  }
+  mkdirSync(dirname(values.estado), { recursive: true });
+  writeFileSync(values.estado, JSON.stringify(novoEstado, null, 2));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

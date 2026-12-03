@@ -1,17 +1,12 @@
 name: Bases de preços - checagem diária
 
-# Passo 1 do monitor de bases: só coleta e mostra o resultado no resumo do job.
-# Não usa segredo nenhum (só lê páginas públicas). O agendamento só roda a partir da
-# branch padrão; para testar na branch, o gatilho de push fica limitado a ela.
+# Monitor de bases: lê as páginas públicas das fontes, mostra o resultado no resumo do job
+# e envia para a Edge Function bases-checagem-webhook do QA Hub.
+# Secrets usados: VITE_SUPABASE_URL (já existente) e BASES_WEBHOOK_SECRET.
 on:
   schedule:
     - cron: "0 11 * * *" # 08:00 em Brasília
   workflow_dispatch:
-  push:
-    branches: [feat/bases-coletor]
-    paths:
-      - "scripts/bases/**"
-      - ".github/workflows/bases-coletor.yml"
 
 permissions:
   contents: read
@@ -45,8 +40,13 @@ jobs:
           key: bases-estado-${{ github.run_id }}
           restore-keys: bases-estado-
 
-      - name: Coletar
-        run: node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
+      - name: Coletar e enviar ao QA Hub
+        env:
+          SB_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+        run: |
+          if [ -n "$SB_URL" ]; then export BASES_WEBHOOK_URL="${SB_URL%/}/functions/v1/bases-checagem-webhook"; fi
+          node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
 
       - name: Salvar estado
         if: always() && hashFiles('saida-bases/estado.json') != ''

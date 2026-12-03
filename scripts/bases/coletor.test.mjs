@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { avaliar, checarFonte, criarHttp, AcessoNegadoError } from "./coletor.mjs";
+import { avaliar, checarFonte, criarHttp, enviarResultado, AcessoNegadoError } from "./coletor.mjs";
 import { robotsPermite } from "./robots.mjs";
 import { LeituraError } from "./util.mjs";
 
@@ -93,5 +93,31 @@ describe("criarHttp", () => {
     const http = criarHttp({ esperar: semEspera, fetchImpl: async (url) => (url.endsWith("/robots.txt") ? resposta(404) : (++n === 1 ? resposta(503) : resposta(200, "ok"))) });
     expect(await http.texto("https://s/p")).toBe("ok");
     expect(n).toBe(2);
+  });
+});
+
+describe("enviarResultado", () => {
+  const payload = { execucao_id: "1", resultados: [] };
+
+  it("sem URL ou segredo não envia", async () => {
+    const r = await enviarResultado(payload, { url: "", segredo: "", fetchImpl: () => { throw new Error("não deveria chamar"); } });
+    expect(r.enviado).toBe(false);
+  });
+
+  it("manda o segredo no header e lê a resposta", async () => {
+    let recebido;
+    const r = await enviarResultado(payload, {
+      url: "https://x/functions/v1/bases-checagem-webhook",
+      segredo: "s3",
+      fetchImpl: async (url, opts) => { recebido = opts; return new Response(JSON.stringify({ ok: true, gravadas: 6, ignoradas: [] })); },
+    });
+    expect(recebido.headers["X-Webhook-Secret"]).toBe("s3");
+    expect(JSON.parse(recebido.body)).toEqual(payload);
+    expect(r).toEqual({ enviado: true, gravadas: 6, ignoradas: [] });
+  });
+
+  it("erro do servidor vira exceção (o estado não avança)", async () => {
+    await expect(enviarResultado(payload, { url: "https://x", segredo: "s", fetchImpl: async () => new Response('{"error":"Unauthorized"}', { status: 401 }) }))
+      .rejects.toThrow(/HTTP 401/);
   });
 });
