@@ -7,10 +7,20 @@ import { interpretarIopes } from "./leitores/iopes.mjs";
 import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
+import { interpretarSinapi, urlApiSinapi } from "./leitores/sinapi.mjs";
 
 const SICRO = "https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/custos-referenciais/sistemas-de-custos/sicro/relatorios/relatorios-sicro";
 
 export const FONTES = [
+  {
+    id: "sinapi",
+    nome: "SINAPI",
+    url: "https://www.caixa.gov.br/site/Paginas/downloads.aspx#categoria_888",
+    async coletar(http) {
+      // Mesma consulta que a página de downloads faz no navegador para listar a categoria.
+      return interpretarSinapi(await http.texto(urlApiSinapi(), { headers: { Accept: "application/json;odata=verbose" } }));
+    },
+  },
   {
     id: "sicro-sudeste",
     nome: "SICRO (Sudeste)",

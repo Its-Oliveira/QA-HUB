@@ -121,3 +121,20 @@ describe("enviarResultado", () => {
       .rejects.toThrow(/HTTP 401/);
   });
 });
+
+describe("criarHttp: redirecionamento com cookie", () => {
+  it("segue o 302 levando o cookie recebido", async () => {
+    const vistos = [];
+    const http = criarHttp({
+      esperar: async () => {},
+      fetchImpl: async (url, op) => {
+        vistos.push([url, op.headers.Cookie ?? null]);
+        if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+        if (!op.headers.Cookie) return new Response(null, { status: 302, headers: { location: url, "set-cookie": "security=true; path=/" } });
+        return new Response("ok", { status: 200 });
+      },
+    });
+    expect(await http.texto("https://s/p")).toBe("ok");
+    expect(vistos.slice(-2)).toEqual([["https://s/p", null], ["https://s/p", "security=true"]]);
+  });
+});

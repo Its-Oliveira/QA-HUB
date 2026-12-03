@@ -26,7 +26,7 @@ describe("catálogo", () => {
   it("segue a ordem de regiões do OrçaFascio", () => {
     const ordem = CATALOGO.map((b) => REGIOES.indexOf(b.regiao));
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
-    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual(["SICRO3", "IOPES", "SUDECAP", "CAERN", "AGETOP CIVIL", "DERPR"]);
+    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual(["SINAPI", "SICRO3", "IOPES", "SUDECAP", "CAERN", "AGETOP CIVIL", "DERPR"]);
   });
 });
 

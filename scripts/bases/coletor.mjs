@@ -21,18 +21,60 @@ export class AcessoNegadoError extends Error {}
 /** Cliente HTTP que consulta o robots.txt de cada origem antes do primeiro acesso. */
 export function criarHttp({ fetchImpl = fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const robots = new Map();
+  // Cookies por host, como um navegador: alguns sites (CAIXA) só respondem depois de
+  // devolver um cookie no primeiro redirecionamento.
+  const cookies = new Map();
   let requisicoes = 0;
+
+  function guardarCookies(host, resp) {
+    const lista = resp.headers.getSetCookie?.() ?? [];
+    if (!lista.length) return;
+    const jar = cookies.get(host) ?? new Map();
+    for (const c of lista) {
+      const [par] = c.split(";");
+      const i = par.indexOf("=");
+      if (i > 0) jar.set(par.slice(0, i).trim(), par.slice(i + 1).trim());
+    }
+    cookies.set(host, jar);
+  }
+
+  /** Uma requisição seguindo até 5 redirecionamentos e levando os cookies do host. */
+  async function pedir(url, opcoes) {
+    let atual = url;
+    let { method = "GET", body } = opcoes;
+    for (let salto = 0; salto <= 5; salto++) {
+      const host = new URL(atual).host;
+      const jar = cookies.get(host);
+      const resp = await fetchImpl(atual, {
+        ...opcoes,
+        method,
+        body,
+        headers: {
+          "User-Agent": AGENTE,
+          "Accept-Language": "pt-BR,pt;q=0.9",
+          ...(jar?.size ? { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {}),
+          ...opcoes.headers,
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      guardarCookies(host, resp);
+      const destino = resp.headers.get("location");
+      if (resp.status < 300 || resp.status > 399 || !destino) return resp;
+      atual = new URL(destino, atual).href;
+      if (resp.status === 303 || ((resp.status === 301 || resp.status === 302) && method === "POST")) {
+        method = "GET";
+        body = undefined;
+      }
+    }
+    throw new Error(`redirecionamentos demais em ${new URL(url).host}`);
+  }
 
   async function baixar(url, opcoes = {}) {
     for (let tentativa = 1; ; tentativa++) {
       try {
         requisicoes++;
-        const resp = await fetchImpl(url, {
-          ...opcoes,
-          headers: { "User-Agent": AGENTE, "Accept-Language": "pt-BR,pt;q=0.9", ...opcoes.headers },
-          redirect: "follow",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
+        const resp = await pedir(url, opcoes);
         if (resp.status >= 500 && tentativa === 1) {
           await esperar(ESPERA_RETENTATIVA_MS);
           continue;

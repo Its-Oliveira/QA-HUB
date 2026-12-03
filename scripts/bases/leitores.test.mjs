@@ -7,6 +7,7 @@ import { interpretarIopes } from "./leitores/iopes.mjs";
 import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
+import { interpretarSinapi, urlApiSinapi } from "./leitores/sinapi.mjs";
 import { LeituraError } from "./util.mjs";
 
 const SICRO_BASE = "https://www.gov.br/dnit/pt-br/x/relatorios-sicro/sudeste";
@@ -153,5 +154,44 @@ describe("CAERN", () => {
   it("falha com resposta vazia ou inválida", () => {
     expect(() => interpretarCaern({ success: false })).toThrow(LeituraError);
     expect(() => interpretarCaern({ success: true, data: { document_metas: [] } })).toThrow(LeituraError);
+  });
+});
+
+describe("SINAPI", () => {
+  const lista = (...itens) => JSON.stringify({ d: { results: itens.map(([FileLeafRef, Modified]) => ({ FileLeafRef, Modified, Title: FileLeafRef })) } });
+
+  it("pega o mês mais recente e a primeira data de publicação dele", () => {
+    const r = interpretarSinapi(lista(
+      ["SINAPI-2026-10-formato-pdf.zip", "2026-11-12T19:46:35Z"],
+      ["SINAPI-2026-10-formato-xlsx.zip", "2026-11-12T19:46:35Z"],
+      ["SINAPI-2026-09-formato-xlsx.zip", "2026-11-11T15:04:26Z"],
+      ["SINAPI-2026-02-formato-xlsx_Retificacao01.zip", "2026-03-25T14:32:10Z"],
+      ["SINAPI_2024_09_formato_xlsx.zip", "2024-10-28T19:25:34Z"],
+      ["Manual SINAPI.pdf", "2026-12-01T10:00:00Z"],
+    ));
+    expect(r.itens).toHaveLength(1);
+    expect(r.itens[0]).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026", publicadoEm: "2026-11-12" });
+    expect(r.itens[0].arquivos).toHaveLength(2);
+    expect(r.arquivosGerais).toHaveLength(5);
+  });
+
+  it("retificação do mês atual entra nos arquivos do mês", () => {
+    const r = interpretarSinapi(lista(
+      ["SINAPI-2026-10-formato-xlsx.zip", "2026-11-12T19:46:35Z"],
+      ["SINAPI-2026-10-formato-xlsx_Retificacao01.zip", "2026-11-20T10:00:00Z"],
+    ));
+    expect(r.itens[0].arquivos).toHaveLength(2);
+    expect(r.itens[0].publicadoEm).toBe("2026-11-12");
+  });
+
+  it("resposta sem arquivos reconhecíveis ou que não é JSON é falha de leitura", () => {
+    expect(() => interpretarSinapi(lista(["Manual.pdf", "2026-01-01"]))).toThrow(LeituraError);
+    expect(() => interpretarSinapi("<html>manutenção</html>")).toThrow(LeituraError);
+  });
+
+  it("consulta só a categoria 888 pela API do SharePoint", () => {
+    const u = new URL(urlApiSinapi());
+    expect(u.pathname).toBe("/_api/web/lists/getbytitle('Downloads')/Items");
+    expect(u.searchParams.get("$filter")).toContain("Categoria/ID eq 888");
   });
 });
