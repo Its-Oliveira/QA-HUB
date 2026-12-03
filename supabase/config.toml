@@ -13,3 +13,9 @@ verify_jwt = false
 
 [functions.bases-checagem-webhook]
 verify_jwt = false
+
+[functions.bases-agenda]
+verify_jwt = false
+
+[functions.bases-automacao]
+verify_jwt = false

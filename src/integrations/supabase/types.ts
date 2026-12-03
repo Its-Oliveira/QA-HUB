@@ -98,6 +98,31 @@ export type Database = {
         }
         Relationships: []
       }
+      bases_agenda: {
+        Row: {
+          ativa: boolean
+          atualizado_em: string | null
+          atualizado_por: string | null
+          hora: number
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          hora?: number
+          id?: number
+        }
+        Update: {
+          ativa?: boolean
+          atualizado_em?: string | null
+          atualizado_por?: string | null
+          hora?: number
+          id?: number
+        }
+        Relationships: []
+      }
       bases_checagens: {
         Row: {
           checado_em: string
