@@ -34,6 +34,7 @@ const chk = (fonte_id: string, checado_em: string, status: Checagem["status"] = 
 describe("formatação", () => {
   it("mostra mês de referência e datas de publicação", () => {
     expect(formatarReferencia("2026-07")).toBe("jul/2026");
+    expect(formatarReferencia("2026-07", "numero")).toBe("07/2026");
     expect(formatarReferencia(null)).toBe("—");
     expect(formatarDataPublicacao("2026-09-08")).toBe("08/09/2026");
     expect(formatarDataPublicacao("2026-11")).toBe("nov/2026");

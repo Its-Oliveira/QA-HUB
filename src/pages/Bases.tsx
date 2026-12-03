@@ -30,6 +30,7 @@ import {
   montarLinhas,
   ultimaExecucao,
   type Checagem,
+  type FormatoMes,
   type Linha,
   type Situacao,
 } from "@/lib/bases";
@@ -63,6 +64,16 @@ const statusChecagem: Record<Checagem["status"], { label: string; tom: Tom; icon
 };
 
 type Filtro = "todas" | "pendencias" | "falhas";
+
+// Preferência de quem está vendo (só neste navegador): como mostrar a versão no OrçaFascio.
+const CHAVE_FORMATO = "bases:formato-versao";
+const lerFormato = (): FormatoMes => {
+  try {
+    return localStorage.getItem(CHAVE_FORMATO) === "nome" ? "nome" : "numero";
+  } catch {
+    return "numero";
+  }
+};
 const PENDENTES: Situacao[] = ["nova_versao", "republicada", "nao_informada"];
 
 const relativo = (iso: string | null | undefined) =>
@@ -103,6 +114,15 @@ const Bases = () => {
   const [valor, setValor] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [formato, setFormatoState] = useState<FormatoMes>(lerFormato);
+  const setFormato = (f: FormatoMes) => {
+    setFormatoState(f);
+    try {
+      localStorage.setItem(CHAVE_FORMATO, f);
+    } catch {
+      /* sem armazenamento: vale só nesta visita */
+    }
+  };
 
   const { data: fontes = [], isLoading: carregandoFontes } = useQuery({
     queryKey: ["bases_fontes"],
@@ -261,7 +281,7 @@ const Bases = () => {
         <div className="flex items-center gap-1">
           {informada ? (
             <span className="rounded-md bg-secondary px-2 py-1 text-sm font-medium text-foreground ring-1 ring-inset ring-border">
-              {formatarReferencia(informada)}
+              {formatarReferencia(informada, formato)}
             </span>
           ) : (
             <span className="rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground">Não informada</span>
@@ -285,7 +305,7 @@ const Bases = () => {
             onClick={() => salvarVersao(l, l.item!.referencia)}
             className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-40"
           >
-            <Check className="h-3 w-3" /> Marcar {formatarReferencia(l.item!.referencia)} como importada
+            <Check className="h-3 w-3" /> Marcar {formatarReferencia(l.item!.referencia, formato)} como importada
           </button>
         )}
       </div>
@@ -374,7 +394,8 @@ const Bases = () => {
         <Resumo icone={CheckCircle2} tom={emDia ? "success" : "muted"} rotulo="Em dia" valor={`${emDia} de ${linhas.length}`} detalhe={semVersao ? `${semVersao} sem versão informada` : "todas informadas"} />
       </div>
 
-      <div className="mb-4 inline-flex rounded-lg border border-border bg-card p-1">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="inline-flex rounded-lg border border-border bg-card p-1">
         {filtros.map((f) => (
           <button
             key={f.id}
@@ -387,6 +408,26 @@ const Bases = () => {
             <span className={`rounded-full px-1.5 text-[10px] ${filtro === f.id ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>{f.qtd}</span>
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span>Versão no OrçaFascio:</span>
+        <div className="inline-flex rounded-lg border border-border bg-card p-1" role="radiogroup" aria-label="Formato da versão no OrçaFascio">
+          {(["numero", "nome"] as FormatoMes[]).map((f) => (
+            <button
+              key={f}
+              role="radio"
+              aria-checked={formato === f}
+              onClick={() => setFormato(f)}
+              className={`flex min-h-8 items-center rounded-md px-3 font-mono text-xs font-medium transition-colors ${
+                formato === f ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {formatarReferencia("2026-04", f)}
+            </button>
+          ))}
+        </div>
+      </div>
       </div>
 
       {!carregandoFontes && grupos.length === 0 ? (

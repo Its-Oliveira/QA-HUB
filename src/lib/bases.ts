@@ -34,10 +34,13 @@ export interface Linha {
 
 const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-/** "2026-07" → "jul/2026". */
-export function formatarReferencia(ref: string | null | undefined): string {
+export type FormatoMes = "nome" | "numero";
+
+/** "2026-07" → "jul/2026" (nome) ou "07/2026" (numero). */
+export function formatarReferencia(ref: string | null | undefined, formato: FormatoMes = "nome"): string {
   const m = ref?.match(/^(\d{4})-(\d{2})$/);
-  return m ? `${NOMES_MES[Number(m[2]) - 1]}/${m[1]}` : ref || "—";
+  if (!m) return ref || "—";
+  return formato === "numero" ? `${m[2]}/${m[1]}` : `${NOMES_MES[Number(m[2]) - 1]}/${m[1]}`;
 }
 
 /** "2026-09-08" → "08/09/2026"; "2026-11" → "nov/2026". */
