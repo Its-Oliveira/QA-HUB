@@ -12,7 +12,9 @@ import {
   Database,
   ExternalLink,
   HelpCircle,
+  MapPin,
   Pencil,
+  PowerOff,
   Radar,
   RefreshCw,
   Sparkles,
@@ -31,9 +33,9 @@ import {
   ultimaExecucao,
   type Checagem,
   type FormatoMes,
-  type Linha,
   type Situacao,
 } from "@/lib/bases";
+import { REGIOES, montarCatalogo, type LinhaCatalogo, type Regiao } from "@/lib/basesCatalogo";
 import { AcoesAutomacao, useEstadoAutomacao } from "@/components/bases/AutomacaoBases";
 import { formatarHora } from "@/lib/basesAutomacao";
 
@@ -49,12 +51,13 @@ const tons: Record<Tom, { chip: string; icone: string }> = {
   muted: { chip: "bg-muted text-muted-foreground ring-border", icone: "bg-muted text-muted-foreground" },
 };
 
-const situacaoInfo: Record<Situacao, { label: string; tom: Tom; icone: LucideIcon }> = {
+const situacaoInfo: Record<Situacao | "sem_automacao", { label: string; tom: Tom; icone: LucideIcon }> = {
   nova_versao: { label: "Nova versão", tom: "warning", icone: Sparkles },
   republicada: { label: "Republicada", tom: "warning", icone: RefreshCw },
   nao_informada: { label: "Informe a versão", tom: "muted", icone: CircleDashed },
   em_dia: { label: "Em dia", tom: "success", icone: CheckCircle2 },
   sem_leitura: { label: "Sem leitura", tom: "muted", icone: HelpCircle },
+  sem_automacao: { label: "Sem automação", tom: "muted", icone: PowerOff },
 };
 
 const statusChecagem: Record<Checagem["status"], { label: string; tom: Tom; icone: LucideIcon }> = {
@@ -63,7 +66,7 @@ const statusChecagem: Record<Checagem["status"], { label: string; tom: Tom; icon
   falhou: { label: "Falhou", tom: "destructive", icone: XCircle },
 };
 
-type Filtro = "todas" | "pendencias" | "falhas";
+type Filtro = "todas" | "monitoradas" | "pendencias" | "falhas";
 
 // Preferência de quem está vendo (só neste navegador): como mostrar a versão no OrçaFascio.
 const CHAVE_FORMATO = "bases:formato-versao";
@@ -74,18 +77,10 @@ const lerFormato = (): FormatoMes => {
     return "numero";
   }
 };
-const PENDENTES: Situacao[] = ["nova_versao", "republicada", "nao_informada"];
+const PENDENTES: LinhaCatalogo["situacao"][] = ["nova_versao", "republicada", "nao_informada"];
 
 const relativo = (iso: string | null | undefined) =>
   iso ? formatDistanceToNow(new Date(iso), { addSuffix: true, locale: ptBR }) : "nunca";
-
-const host = (url: string) => {
-  try {
-    return new URL(url).host.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
 
 const Chip = ({ tom, icone: Icone, children }: { tom: Tom; icone?: LucideIcon; children: ReactNode }) => (
   <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${tons[tom].chip}`}>
@@ -114,6 +109,7 @@ const Bases = () => {
   const [valor, setValor] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [regiao, setRegiao] = useState<"todas" | Regiao>("todas");
   const [formato, setFormatoState] = useState<FormatoMes>(lerFormato);
   const setFormato = (f: FormatoMes) => {
     setFormatoState(f);
@@ -154,29 +150,35 @@ const Bases = () => {
   });
 
   const linhas = montarLinhas(fontes, itens, checagens);
+  const catalogo = montarCatalogo(linhas);
   const ultima = ultimaExecucao(checagens);
   const { data: automacao } = useEstadoAutomacao();
   const agendaPausada = automacao?.agenda.ativa === false;
   const atrasada = !carregandoFontes && !agendaPausada && checagemAtrasada(ultima);
-  const novas = linhas.filter((l) => l.situacao === "nova_versao" || l.situacao === "republicada").length;
-  const semVersao = linhas.filter((l) => l.situacao === "nao_informada").length;
-  const emDia = linhas.filter((l) => l.situacao === "em_dia").length;
-  const fontesComFalha = new Set(linhas.filter((l) => l.ultimaChecagem?.status === "falhou").map((l) => l.fonte.id));
 
-  const visiveis = linhas.filter((l) =>
-    filtro === "pendencias" ? PENDENTES.includes(l.situacao) : filtro === "falhas" ? fontesComFalha.has(l.fonte.id) : true,
-  );
-  // Agrupa por fonte: o SICRO vira um bloco com uma linha por estado.
-  const grupos: Linha[][] = [];
-  for (const l of visiveis) {
-    const ultimo = grupos[grupos.length - 1];
-    if (ultimo && ultimo[0].fonte.id === l.fonte.id) ultimo.push(l);
-    else grupos.push([l]);
-  }
+  const monitoradas = catalogo.filter((c) => c.linha);
+  const falhou = (c: LinhaCatalogo) => c.linha?.ultimaChecagem?.status === "falhou";
+  const novas = catalogo.filter((c) => c.situacao === "nova_versao" || c.situacao === "republicada").length;
+  const emDia = catalogo.filter((c) => c.situacao === "em_dia").length;
+  const comFalha = catalogo.filter(falhou).length;
+  const semAutomacao = catalogo.length - monitoradas.length;
 
-  const chaveLinha = (l: Linha) => `${l.fonte.id}:${l.chave}`;
+  const naRegiao = catalogo.filter((c) => regiao === "todas" || c.base.regiao === regiao);
+  const passaFiltro = (c: LinhaCatalogo) =>
+    filtro === "pendencias"
+      ? PENDENTES.includes(c.situacao)
+      : filtro === "falhas"
+        ? falhou(c)
+        : filtro === "monitoradas"
+          ? !!c.linha
+          : true;
+  const visiveis = naRegiao.filter(passaFiltro);
+  const grupos = REGIOES.map((r) => ({ regiao: r, bases: visiveis.filter((c) => c.base.regiao === r) })).filter((g) => g.bases.length);
 
-  const salvarVersao = async (l: Linha, versao: string | null) => {
+  const chaveBase = (c: LinhaCatalogo) => `${c.base.regiao}:${c.base.nome}`;
+
+  const salvarVersao = async (c: LinhaCatalogo, versao: string | null) => {
+    const l = c.linha!;
     setSalvando(true);
     const { error } = await supabase
       .from("bases_itens")
@@ -194,62 +196,65 @@ const Bases = () => {
     }
     setEditando(null);
     queryClient.invalidateQueries({ queryKey: ["bases_itens"] });
-    toast.success(`${l.fonte.nome}${l.chave ? ` ${l.chave}` : ""}: versão no OrçaFascio atualizada`);
+    toast.success(`${c.base.nome}: versão no OrçaFascio atualizada`);
   };
 
   // ---- Pedaços reaproveitados na tabela (desktop) e nos cards (celular) ----
 
-  const nomeFonte = (l: Linha, qtd: number) => (
+  const nomeBase = (c: LinhaCatalogo) => (
     <div className="flex items-start gap-3">
-      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+      <div
+        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+          c.linha ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground"
+        }`}
+      >
         <Database className="h-4 w-4" />
       </div>
       <div className="min-w-0">
-        <a
-          href={l.fonte.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary"
-        >
-          {l.fonte.nome}
-          <ExternalLink className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />
-        </a>
-        <p className="truncate text-xs text-muted-foreground">
-          {host(l.fonte.url)}
-          {qtd > 1 && ` · ${qtd} estados`}
+        {c.linha ? (
+          <a
+            href={c.linha.fonte.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary"
+          >
+            {c.base.nome}
+            <ExternalLink className="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />
+          </a>
+        ) : (
+          <p className="font-semibold text-foreground">{c.base.nome}</p>
+        )}
+        <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+          <MapPin className="h-3 w-3" /> {c.base.local}
         </p>
       </div>
     </div>
   );
 
-  const versaoPublicada = (l: Linha) =>
-    l.item?.referencia ? (
-      <div className="flex items-start gap-2">
-        {l.chave && (
-          <span className="mt-0.5 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground ring-1 ring-inset ring-border">
-            {l.chave}
-          </span>
-        )}
-        <div>
-          <p className="font-medium text-foreground">{l.item.rotulo || formatarReferencia(l.item.referencia)}</p>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-            {l.item.publicado_em && (
-              <span className="inline-flex items-center gap-1">
-                <CalendarDays className="h-3 w-3" /> publicada {formatarDataPublicacao(l.item.publicado_em)}
-              </span>
-            )}
+  const versaoPublicada = (c: LinhaCatalogo) => {
+    const item = c.linha?.item;
+    if (!c.linha) return <span className="text-xs text-muted-foreground">Automação ainda não criada</span>;
+    if (!item?.referencia) return <span className="text-sm text-muted-foreground">Ainda não lida</span>;
+    return (
+      <div>
+        <p className="font-medium text-foreground">{item.rotulo || formatarReferencia(item.referencia)}</p>
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+          {item.publicado_em && (
             <span className="inline-flex items-center gap-1">
-              <Radar className="h-3 w-3" /> detectada {relativo(l.item.detectado_em)}
+              <CalendarDays className="h-3 w-3" /> publicada {formatarDataPublicacao(item.publicado_em)}
             </span>
-          </div>
+          )}
+          <span className="inline-flex items-center gap-1">
+            <Radar className="h-3 w-3" /> detectada {relativo(item.detectado_em)}
+          </span>
         </div>
       </div>
-    ) : (
-      <span className="text-sm text-muted-foreground">Ainda não lida</span>
     );
+  };
 
-  const versaoOrcafascio = (l: Linha) => {
-    const k = chaveLinha(l);
+  const versaoOrcafascio = (c: LinhaCatalogo) => {
+    const k = chaveBase(c);
+    const item = c.linha?.item;
     if (editando === k) {
       return (
         <div className="flex items-center gap-1">
@@ -262,7 +267,7 @@ const Bases = () => {
           />
           <button
             disabled={salvando || !/^\d{4}-\d{2}$/.test(valor)}
-            onClick={() => salvarVersao(l, valor)}
+            onClick={() => salvarVersao(c, valor)}
             aria-label="Salvar"
             className="rounded-md p-1.5 text-success hover:bg-success/10 disabled:opacity-40"
           >
@@ -274,23 +279,25 @@ const Bases = () => {
         </div>
       );
     }
-    const informada = l.item?.versao_orcafascio;
-    const podeMarcar = l.item?.referencia && l.situacao !== "em_dia";
+    const podeMarcar = item?.referencia && c.situacao !== "em_dia";
     return (
       <div className="flex flex-col items-start gap-2">
         <div className="flex items-center gap-1">
-          {informada ? (
-            <span className="rounded-md bg-secondary px-2 py-1 text-sm font-medium text-foreground ring-1 ring-inset ring-border">
-              {formatarReferencia(informada, formato)}
+          {c.versaoOrcafascio ? (
+            <span
+              title={c.versaoDoCatalogo ? "Versão da lista do OrçaFascio de 03/12/2026" : undefined}
+              className="rounded-md bg-secondary px-2 py-1 font-mono text-sm font-medium text-foreground ring-1 ring-inset ring-border"
+            >
+              {formatarReferencia(c.versaoOrcafascio, formato)}
             </span>
           ) : (
             <span className="rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground">Não informada</span>
           )}
-          {l.item && (
+          {item && (
             <button
               onClick={() => {
                 setEditando(k);
-                setValor(informada ?? l.item?.referencia ?? "");
+                setValor(c.versaoOrcafascio && /^\d{4}-\d{2}$/.test(c.versaoOrcafascio) ? c.versaoOrcafascio : item.referencia ?? "");
               }}
               aria-label="Editar versão no OrçaFascio"
               className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -302,23 +309,24 @@ const Bases = () => {
         {podeMarcar && (
           <button
             disabled={salvando}
-            onClick={() => salvarVersao(l, l.item!.referencia)}
+            onClick={() => salvarVersao(c, item!.referencia)}
             className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-40"
           >
-            <Check className="h-3 w-3" /> Marcar {formatarReferencia(l.item!.referencia, formato)} como importada
+            <Check className="h-3 w-3" /> Marcar {formatarReferencia(item!.referencia, formato)} como importada
           </button>
         )}
       </div>
     );
   };
 
-  const situacao = (l: Linha) => {
-    const s = situacaoInfo[l.situacao];
+  const situacao = (c: LinhaCatalogo) => {
+    const s = situacaoInfo[c.situacao];
     return <Chip tom={s.tom} icone={s.icone}>{s.label}</Chip>;
   };
 
-  const checagem = (l: Linha) => {
-    const chk = l.ultimaChecagem;
+  const checagem = (c: LinhaCatalogo) => {
+    if (!c.linha) return <span className="text-xs text-muted-foreground">—</span>;
+    const chk = c.linha.ultimaChecagem;
     if (!chk) return <span className="text-xs text-muted-foreground">Nunca checada</span>;
     const s = statusChecagem[chk.status];
     return (
@@ -333,18 +341,31 @@ const Bases = () => {
             {chk.conferencia_manual && <span className="block font-medium">Conferir direto no site</span>}
           </div>
         )}
-        {l.semLeituraBoaHaDias !== null && (
-          <span className="text-xs text-warning">Sem leitura boa há {l.semLeituraBoaHaDias} dias</span>
+        {c.linha.semLeituraBoaHaDias !== null && (
+          <span className="text-xs text-warning">Sem leitura boa há {c.linha.semLeituraBoaHaDias} dias</span>
         )}
       </div>
     );
   };
 
   const filtros: { id: Filtro; label: string; qtd: number }[] = [
-    { id: "todas", label: "Todas", qtd: linhas.length },
-    { id: "pendencias", label: "Pendências", qtd: linhas.filter((l) => PENDENTES.includes(l.situacao)).length },
-    { id: "falhas", label: "Falhas", qtd: linhas.filter((l) => fontesComFalha.has(l.fonte.id)).length },
+    { id: "todas", label: "Todas", qtd: naRegiao.length },
+    { id: "monitoradas", label: "Monitoradas", qtd: naRegiao.filter((c) => c.linha).length },
+    { id: "pendencias", label: "Pendências", qtd: naRegiao.filter((c) => PENDENTES.includes(c.situacao)).length },
+    { id: "falhas", label: "Falhas", qtd: naRegiao.filter(falhou).length },
   ];
+
+  const abaRegiao = (id: "todas" | Regiao, label: string) => (
+    <button
+      key={id}
+      onClick={() => setRegiao(id)}
+      className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+        regiao === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div>
@@ -382,68 +403,79 @@ const Bases = () => {
       )}
 
       <div className="mb-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-        <Resumo icone={Clock} tom={atrasada ? "destructive" : "primary"} rotulo="Última checagem" valor={relativo(ultima)} detalhe="roda todo dia às 08:00" />
-        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe="publicadas e não importadas" />
         <Resumo
-          icone={XCircle}
-          tom={fontesComFalha.size ? "destructive" : "muted"}
-          rotulo="Fontes com falha"
-          valor={fontesComFalha.size}
-          detalhe="na última leitura"
+          icone={Clock}
+          tom={atrasada ? "destructive" : "primary"}
+          rotulo="Última checagem"
+          valor={relativo(ultima)}
+          detalhe={automacao ? (agendaPausada ? "agendamento pausado" : `roda todo dia às ${formatarHora(automacao.agenda.hora)}`) : undefined}
         />
-        <Resumo icone={CheckCircle2} tom={emDia ? "success" : "muted"} rotulo="Em dia" valor={`${emDia} de ${linhas.length}`} detalhe={semVersao ? `${semVersao} sem versão informada` : "todas informadas"} />
+        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe="publicadas e não importadas" />
+        <Resumo icone={XCircle} tom={comFalha ? "destructive" : "muted"} rotulo="Bases com falha" valor={comFalha} detalhe="na última leitura" />
+        <Resumo
+          icone={CheckCircle2}
+          tom={emDia ? "success" : "muted"}
+          rotulo="Em dia"
+          valor={`${emDia} de ${monitoradas.length}`}
+          detalhe={`monitoradas · ${semAutomacao} de ${catalogo.length} sem automação`}
+        />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="inline-flex rounded-lg border border-border bg-card p-1">
-        {filtros.map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFiltro(f.id)}
-            className={`flex min-h-9 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors ${
-              filtro === f.id ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {f.label}
-            <span className={`rounded-full px-1.5 text-[10px] ${filtro === f.id ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>{f.qtd}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>Versão no OrçaFascio:</span>
-        <div className="inline-flex rounded-lg border border-border bg-card p-1" role="radiogroup" aria-label="Formato da versão no OrçaFascio">
-          {(["numero", "nome"] as FormatoMes[]).map((f) => (
-            <button
-              key={f}
-              role="radio"
-              aria-checked={formato === f}
-              onClick={() => setFormato(f)}
-              className={`flex min-h-8 items-center rounded-md px-3 font-mono text-xs font-medium transition-colors ${
-                formato === f ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {formatarReferencia("2026-04", f)}
-            </button>
-          ))}
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex overflow-x-auto border-b border-border px-2">
+          {abaRegiao("todas", "Todas as bases")}
+          {REGIOES.map((r) => abaRegiao(r, r))}
         </div>
-      </div>
-      </div>
 
-      {!carregandoFontes && grupos.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Database className="h-6 w-6 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
+          <div className="inline-flex rounded-lg border border-border bg-background p-1">
+            {filtros.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setFiltro(f.id)}
+                className={`flex min-h-8 items-center gap-2 rounded-md px-3 text-xs font-medium transition-colors ${
+                  filtro === f.id ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f.label}
+                <span className={`rounded-full px-1.5 text-[10px] ${filtro === f.id ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
+                  {f.qtd}
+                </span>
+              </button>
+            ))}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {linhas.length === 0 ? "Nenhuma fonte cadastrada." : "Nada para mostrar neste filtro."}
-          </p>
+
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Versão no OrçaFascio:</span>
+            <div className="inline-flex rounded-lg border border-border bg-background p-1" role="radiogroup" aria-label="Formato da versão no OrçaFascio">
+              {(["numero", "nome"] as FormatoMes[]).map((f) => (
+                <button
+                  key={f}
+                  role="radio"
+                  aria-checked={formato === f}
+                  onClick={() => setFormato(f)}
+                  className={`flex min-h-7 items-center rounded-md px-3 font-mono text-xs font-medium transition-colors ${
+                    formato === f ? "bg-secondary text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {formatarReferencia("2026-04", f)}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      ) : (
-        <>
-          {/* Desktop: tabela agrupada por fonte */}
-          <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-sm md:block">
-            <table className="w-full text-sm">
+
+        {!carregandoFontes && grupos.length === 0 ? (
+          <div className="flex flex-col items-center gap-4 p-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+              <Database className="h-6 w-6 text-primary" />
+            </div>
+            <p className="text-sm text-muted-foreground">Nada para mostrar neste filtro.</p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop: tabela agrupada por região, na ordem do OrçaFascio */}
+            <table className="hidden w-full text-sm md:table">
               <thead className="bg-secondary/60">
                 <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3 font-medium">Base</th>
@@ -453,55 +485,54 @@ const Bases = () => {
                   <th className="px-5 py-3 font-medium">Última checagem</th>
                 </tr>
               </thead>
-              {grupos.map((grupo) => (
-                <tbody key={grupo[0].fonte.id} className="border-t border-border">
-                  {grupo.map((l, i) => (
+              {grupos.map((g) => (
+                <tbody key={g.regiao}>
+                  <tr className="border-t border-border bg-secondary/30">
+                    <td colSpan={5} className="px-5 py-2">
+                      <span className="text-sm font-semibold text-foreground">{g.regiao}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {g.bases.length} {g.bases.length === 1 ? "base" : "bases"}
+                      </span>
+                    </td>
+                  </tr>
+                  {g.bases.map((c) => (
                     <tr
-                      key={chaveLinha(l)}
-                      className={`align-top transition-colors hover:bg-secondary/30 ${i > 0 ? "border-t border-border/50" : ""}`}
+                      key={chaveBase(c)}
+                      className={`border-t border-border/50 align-top transition-colors hover:bg-secondary/30 ${c.linha ? "" : "text-muted-foreground"}`}
                     >
-                      {i === 0 && (
-                        <td rowSpan={grupo.length} className="px-5 py-4">
-                          {nomeFonte(l, grupo.length)}
-                        </td>
-                      )}
-                      <td className="px-5 py-4">{versaoPublicada(l)}</td>
-                      <td className="px-5 py-4">{versaoOrcafascio(l)}</td>
-                      <td className="px-5 py-4">{situacao(l)}</td>
-                      {i === 0 && (
-                        <td rowSpan={grupo.length} className="px-5 py-4">
-                          {checagem(l)}
-                        </td>
-                      )}
+                      <td className="px-5 py-4">{nomeBase(c)}</td>
+                      <td className="px-5 py-4">{versaoPublicada(c)}</td>
+                      <td className="px-5 py-4">{versaoOrcafascio(c)}</td>
+                      <td className="px-5 py-4">{situacao(c)}</td>
+                      <td className="px-5 py-4">{checagem(c)}</td>
                     </tr>
                   ))}
                 </tbody>
               ))}
             </table>
-          </div>
 
-          {/* Celular: um card por fonte */}
-          <div className="flex flex-col gap-4 md:hidden">
-            {grupos.map((grupo) => (
-              <div key={grupo[0].fonte.id} className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="flex flex-col gap-3 border-b border-border p-4">
-                  {nomeFonte(grupo[0], grupo.length)}
-                  {checagem(grupo[0])}
-                </div>
-                {grupo.map((l) => (
-                  <div key={chaveLinha(l)} className="flex flex-col gap-3 border-b border-border/50 p-4 last:border-0">
-                    <div className="flex items-start justify-between gap-3">
-                      {versaoPublicada(l)}
-                      {situacao(l)}
+            {/* Celular: um card por base, agrupado por região */}
+            <div className="flex flex-col gap-5 p-3 md:hidden">
+              {grupos.map((g) => (
+                <section key={g.regiao} className="flex flex-col gap-3">
+                  <h2 className="px-1 text-sm font-semibold text-foreground">{g.regiao}</h2>
+                  {g.bases.map((c) => (
+                    <div key={chaveBase(c)} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        {nomeBase(c)}
+                        {situacao(c)}
+                      </div>
+                      {c.linha && versaoPublicada(c)}
+                      {versaoOrcafascio(c)}
+                      {c.linha && checagem(c)}
                     </div>
-                    {versaoOrcafascio(l)}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+                  ))}
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };
