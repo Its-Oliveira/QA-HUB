@@ -4,9 +4,14 @@ name: Bases de preços - checagem diária
 # e envia para a Edge Function bases-checagem-webhook do QA Hub.
 # Secret usado: BASES_WEBHOOK_SECRET (secret do repositório). O endereço do Supabase é público
 # (project_id em supabase/config.toml e no bundle do site), por isso fica aqui.
+#
+# Horário: o agendamento roda de hora em hora, mas a checagem só acontece uma vez por dia, no
+# horário escolhido na aba Bases de Preços do QA Hub (scripts/bases/agenda.mjs decide). As outras
+# horas terminam em segundos, sem visitar nenhuma fonte. O botão "Rodar automação" da aba usa
+# workflow_dispatch e roda na hora, sem olhar o horário.
 on:
   schedule:
-    - cron: "0 11 * * *" # 08:00 em Brasília
+    - cron: "7 * * * *" # minuto 7 de cada hora (fora do pico do minuto 0)
   workflow_dispatch:
 
 permissions:
@@ -27,14 +32,25 @@ jobs:
         with:
           node-version: 20
 
+      - name: Conferir horário agendado
+        id: agenda
+        if: github.event_name == 'schedule'
+        env:
+          BASES_AGENDA_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-agenda
+          BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+        run: node scripts/bases/agenda.mjs
+
       # jsdom já está nas devDependencies do projeto.
-      - run: npm install --no-audit --no-fund
+      - if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
+        run: npm install --no-audit --no-fund
 
       - name: Testes dos leitores
+        if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
         run: npx vitest run scripts
 
       # Estado da última leitura boa de cada fonte (só dados públicos: versão e lista de arquivos).
       - name: Restaurar estado anterior
+        if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
         uses: actions/cache/restore@v4
         with:
           path: saida-bases/estado.json
@@ -42,6 +58,7 @@ jobs:
           restore-keys: bases-estado-
 
       - name: Coletar e enviar ao QA Hub
+        if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
         env:
           BASES_WEBHOOK_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-checagem-webhook
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
@@ -55,7 +72,7 @@ jobs:
           key: bases-estado-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && hashFiles('saida-bases/resultado.json') != ''
         with:
           name: bases-resultado
           path: saida-bases/

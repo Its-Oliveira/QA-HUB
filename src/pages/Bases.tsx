@@ -33,6 +33,8 @@ import {
   type Linha,
   type Situacao,
 } from "@/lib/bases";
+import { AcoesAutomacao, useEstadoAutomacao } from "@/components/bases/AutomacaoBases";
+import { formatarHora } from "@/lib/basesAutomacao";
 
 const WORKFLOW_URL = "https://github.com/Its-Oliveira/QA-HUB/actions/workflows/bases-coletor.yml";
 
@@ -133,7 +135,9 @@ const Bases = () => {
 
   const linhas = montarLinhas(fontes, itens, checagens);
   const ultima = ultimaExecucao(checagens);
-  const atrasada = !carregandoFontes && checagemAtrasada(ultima);
+  const { data: automacao } = useEstadoAutomacao();
+  const agendaPausada = automacao?.agenda.ativa === false;
+  const atrasada = !carregandoFontes && !agendaPausada && checagemAtrasada(ultima);
   const novas = linhas.filter((l) => l.situacao === "nova_versao" || l.situacao === "republicada").length;
   const semVersao = linhas.filter((l) => l.situacao === "nao_informada").length;
   const emDia = linhas.filter((l) => l.situacao === "em_dia").length;
@@ -324,11 +328,19 @@ const Bases = () => {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">Bases de Preços</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Checagem automática diária às 08:00. A automação só detecta; conferir e importar a base continuam manuais.
-        </p>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Bases de Preços</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {!automacao
+              ? "Checagem automática diária."
+              : agendaPausada
+                ? "Checagem automática pausada: rode pelo botão."
+                : `Checagem automática diária às ${formatarHora(automacao.agenda.hora)}.`}{" "}
+            A automação só detecta; conferir e importar a base continuam manuais.
+          </p>
+        </div>
+        <AcoesAutomacao />
       </div>
 
       {atrasada && (
@@ -342,7 +354,7 @@ const Bases = () => {
               Enquanto isso, novas versões não são detectadas. O GitHub desliga agendamentos de repositórios públicos após 60 dias
               sem atividade.{" "}
               <a href={WORKFLOW_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline">
-                Abrir o workflow e reativar ou rodar manualmente
+                Abrir o workflow e reativar o agendamento
               </a>
             </p>
           </div>
