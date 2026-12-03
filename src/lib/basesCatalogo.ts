@@ -20,7 +20,6 @@ export interface BaseCatalogo {
 export const CATALOGO: BaseCatalogo[] = [
   { regiao: "Nacional", nome: "SINAPI", local: "São Paulo - SP", versaoOrcafascio: "2026-03" },
   { regiao: "Nacional", nome: "SICRO3", local: "São Paulo - SP", versaoOrcafascio: "2026-07", fonte: { id: "sicro-sudeste", chave: "SP" } },
-  { regiao: "Nacional", nome: "SICRO2", local: "São Paulo - SP", versaoOrcafascio: "2016-11" },
   { regiao: "Nacional", nome: "SBC", local: "SPO - São Paulo - SP", versaoOrcafascio: "2026-10" },
 
   { regiao: "Sudeste", nome: "SETOP", local: "Central - MG", versaoOrcafascio: "2025-10" },
