@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// Coletor de versões das bases de preços (passo 1: sem banco e sem tela).
+// Visita cada fonte uma vez, lê a última versão publicada e compara com o estado anterior.
+// Cada fonte termina em `mudou`, `sem_mudanca` ou `falhou`; falha nunca vira "sem novidade".
+//
+// Uso: node scripts/bases/coletor.mjs [--estado arq.json] [--saida dir] [--fonte id]
+
+import { mkdirSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { parseArgs } from "node:util";
+import { FONTES } from "./fontes.mjs";
+import { robotsPermite } from "./robots.mjs";
+import { assinatura, LeituraError } from "./util.mjs";
+
+export const AGENTE = "QAHubBases/1.0 (verificacao diaria de versao de bases de precos)";
+const TIMEOUT_MS = 45_000;
+const ESPERA_RETENTATIVA_MS = 20_000;
+
+export class AcessoNegadoError extends Error {}
+
+/** Cliente HTTP que consulta o robots.txt de cada origem antes do primeiro acesso. */
+export function criarHttp({ fetchImpl = fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const robots = new Map();
+  let requisicoes = 0;
+
+  async function baixar(url, opcoes = {}) {
+    for (let tentativa = 1; ; tentativa++) {
+      try {
+        requisicoes++;
+        const resp = await fetchImpl(url, {
+          ...opcoes,
+          headers: { "User-Agent": AGENTE, "Accept-Language": "pt-BR,pt;q=0.9", ...opcoes.headers },
+          redirect: "follow",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (resp.status >= 500 && tentativa === 1) {
+          await esperar(ESPERA_RETENTATIVA_MS);
+          continue;
+        }
+        return resp;
+      } catch (e) {
+        if (tentativa > 1) throw new Error(`sem resposta de ${new URL(url).host}: ${e.cause?.code ?? e.name}`);
+        await esperar(ESPERA_RETENTATIVA_MS);
+      }
+    }
+  }
+
+  async function permitido(url) {
+    const origem = new URL(url).origin;
+    if (!robots.has(origem)) {
+      robots.set(origem, (async () => {
+        const r = await baixar(`${origem}/robots.txt`);
+        if (r.status >= 500) return { erro: `robots.txt de ${new URL(origem).host} indisponível (HTTP ${r.status})` };
+        if (!r.ok) return { texto: "" };
+        const tipo = r.headers.get("content-type") ?? "";
+        return { texto: tipo.includes("html") ? "" : await r.text() };
+      })());
+    }
+    const info = await robots.get(origem);
+    if (info.erro) throw new AcessoNegadoError(info.erro);
+    return robotsPermite(info.texto, url, AGENTE);
+  }
+
+  return {
+    get requisicoes() { return requisicoes; },
+    async texto(url, opcoes) {
+      if (!(await permitido(url))) throw new AcessoNegadoError(`robots.txt não permite ${new URL(url).pathname}`);
+      const r = await baixar(url, opcoes);
+      if ([401, 403, 407, 429, 451].includes(r.status)) throw new AcessoNegadoError(`acesso negado (HTTP ${r.status}) em ${new URL(url).host}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status} em ${new URL(url).host}`);
+      return r.text();
+    },
+  };
+}
+
+/** Compara a leitura com o estado anterior e decide o status da fonte. */
+export function avaliar(leitura, anterior) {
+  const itens = leitura.itens.map((i) => ({
+    chave: i.chave,
+    referencia: i.referencia,
+    rotulo: i.rotulo,
+    publicadoEm: i.publicadoEm,
+    assinatura: assinatura(i.arquivos),
+  }));
+  const geral = assinatura(leitura.arquivosGerais ?? []);
+  if (!itens.length || itens.some((i) => !/^\d{4}-\d{2}$/.test(i.referencia))) {
+    throw new LeituraError("leitor devolveu versão sem mês de referência válido");
+  }
+
+  if (!anterior) {
+    return { status: "mudou", motivo: "primeira leitura (sem estado anterior)", itens: itens.map((i) => ({ ...i, mudou: true })), assinaturaGeral: geral };
+  }
+
+  const antes = new Map(anterior.itens.map((i) => [i.chave ?? "", i]));
+  const marcados = itens.map((i) => {
+    const a = antes.get(i.chave ?? "");
+    const mudou = !a || a.referencia !== i.referencia || a.publicadoEm !== i.publicadoEm || a.assinatura !== i.assinatura;
+    return { ...i, mudou, anterior: a ? a.rotulo : null };
+  });
+  const mudaram = marcados.filter((i) => i.mudou);
+  const sumiram = anterior.itens.filter((a) => !itens.some((i) => (i.chave ?? "") === (a.chave ?? "")));
+
+  let motivo = null;
+  if (mudaram.length) {
+    motivo = mudaram.map((i) => `${i.chave ? i.chave + ": " : ""}${i.anterior ?? "—"} → ${i.rotulo}`).join("; ");
+  } else if (sumiram.length) {
+    motivo = `sumiu da página: ${sumiram.map((a) => a.chave).join(", ")}`;
+  } else if (anterior.assinaturaGeral && anterior.assinaturaGeral !== geral) {
+    motivo = "lista de arquivos mudou (versão mais recente igual): conferir retificação ou republicação";
+  }
+  return { status: motivo ? "mudou" : "sem_mudanca", motivo, itens: marcados, assinaturaGeral: geral };
+}
+
+export async function checarFonte(fonte, http, anterior) {
+  const inicio = Date.now();
+  const base = { id: fonte.id, nome: fonte.nome, url: fonte.url, checadoEm: new Date().toISOString() };
+  try {
+    const leitura = await fonte.coletar(http);
+    const r = avaliar(leitura, anterior);
+    return {
+      ...base, ...r,
+      paginaAtualizadaEm: leitura.paginaAtualizadaEm ?? null,
+      observacao: leitura.observacao ?? null,
+      conferenciaManual: false,
+      duracaoMs: Date.now() - inicio,
+    };
+  } catch (e) {
+    return {
+      ...base,
+      status: "falhou",
+      motivo: e.message,
+      tipoFalha: e instanceof AcessoNegadoError ? "acesso_negado" : e instanceof LeituraError ? "leitura" : "rede",
+      conferenciaManual: true,
+      itens: [],
+      duracaoMs: Date.now() - inicio,
+    };
+  }
+}
+
+export function tabelaMarkdown(resultados) {
+  const linhas = [
+    "| Fonte | Status | Versão lida | Publicada em | Observação |",
+    "| --- | --- | --- | --- | --- |",
+  ];
+  const icone = { mudou: "🆕 mudou", sem_mudanca: "✅ sem mudança", falhou: "❌ falhou" };
+  for (const r of resultados) {
+    const versao = r.itens.map((i) => `${i.chave ? i.chave + " " : ""}${i.rotulo}`).join("<br>") || "—";
+    const pub = [...new Set(r.itens.map((i) => i.publicadoEm).filter(Boolean))].join(", ") || "—";
+    const obs = [r.motivo, r.observacao, r.conferenciaManual ? "conferir manualmente" : null].filter(Boolean).join(" · ");
+    linhas.push(`| [${r.nome}](${r.url}) | ${icone[r.status]} | ${versao} | ${pub} | ${obs.replace(/\|/g, "/") || ""} |`);
+  }
+  return linhas.join("\n");
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: {
+      estado: { type: "string", default: "saida-bases/estado.json" },
+      saida: { type: "string", default: "saida-bases" },
+      fonte: { type: "string" },
+    },
+  });
+  const estado = existsSync(values.estado) ? JSON.parse(readFileSync(values.estado, "utf8")) : { fontes: {} };
+  const fontes = values.fonte ? FONTES.filter((f) => f.id === values.fonte) : FONTES;
+  if (!fontes.length) throw new Error(`fonte desconhecida: ${values.fonte}`);
+
+  const http = criarHttp();
+  const resultados = [];
+  for (const fonte of fontes) {
+    const r = await checarFonte(fonte, http, estado.fontes[fonte.id]);
+    resultados.push(r);
+    console.log(`${r.status.padEnd(12)} ${fonte.nome}: ${r.itens.map((i) => `${i.chave ? i.chave + " " : ""}${i.rotulo}`).join(", ") || r.motivo}`);
+    if (r.status === "falhou") console.log(`::warning title=${fonte.nome}::${r.motivo}`);
+  }
+
+  // Fonte que falhou mantém o estado anterior: a próxima leitura boa ainda detecta a mudança.
+  const novoEstado = { atualizadoEm: new Date().toISOString(), fontes: { ...estado.fontes } };
+  for (const r of resultados) {
+    if (r.status !== "falhou") novoEstado.fontes[r.id] = { itens: r.itens.map(({ mudou, anterior, ...i }) => i), assinaturaGeral: r.assinaturaGeral, ultimaLeituraOk: r.checadoEm };
+  }
+
+  mkdirSync(values.saida, { recursive: true });
+  writeFileSync(join(values.saida, "resultado.json"), JSON.stringify({ geradoEm: new Date().toISOString(), requisicoes: http.requisicoes, resultados }, null, 2));
+  mkdirSync(dirname(values.estado), { recursive: true });
+  writeFileSync(values.estado, JSON.stringify(novoEstado, null, 2));
+
+  const md = `## Bases de preços: checagem de ${new Date().toISOString().slice(0, 10)}\n\n${tabelaMarkdown(resultados)}\n\n${http.requisicoes} requisições no total.\n`;
+  console.log("\n" + md);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

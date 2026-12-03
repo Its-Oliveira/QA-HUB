@@ -1,0 +1,63 @@
+name: Bases de preços - checagem diária
+
+# Passo 1 do monitor de bases: só coleta e mostra o resultado no resumo do job.
+# Não usa segredo nenhum (só lê páginas públicas). O agendamento só roda a partir da
+# branch padrão; para testar na branch, o gatilho de push fica limitado a ela.
+on:
+  schedule:
+    - cron: "0 11 * * *" # 08:00 em Brasília
+  workflow_dispatch:
+  push:
+    branches: [feat/bases-coletor]
+    paths:
+      - "scripts/bases/**"
+      - ".github/workflows/bases-coletor.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bases-coletor
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # jsdom já está nas devDependencies do projeto.
+      - run: npm install --no-audit --no-fund
+
+      - name: Testes dos leitores
+        run: npx vitest run scripts
+
+      # Estado da última leitura boa de cada fonte (só dados públicos: versão e lista de arquivos).
+      - name: Restaurar estado anterior
+        uses: actions/cache/restore@v4
+        with:
+          path: saida-bases/estado.json
+          key: bases-estado-${{ github.run_id }}
+          restore-keys: bases-estado-
+
+      - name: Coletar
+        run: node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
+
+      - name: Salvar estado
+        if: always() && hashFiles('saida-bases/estado.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: saida-bases/estado.json
+          key: bases-estado-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bases-resultado
+          path: saida-bases/
+          retention-days: 30
