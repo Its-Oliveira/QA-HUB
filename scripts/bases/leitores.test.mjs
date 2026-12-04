@@ -4,13 +4,18 @@ import { describe, it, expect } from "vitest";
 import { interpretarSicro } from "./leitores/sicro.mjs";
 import { interpretarSudecap } from "./leitores/sudecap.mjs";
 import { interpretarIopes } from "./leitores/iopes.mjs";
-import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
+import { interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
 import { interpretarSinapi, urlApiSinapi } from "./leitores/sinapi.mjs";
 import { interpretarOrse } from "./leitores/orse.mjs";
 import { interpretarPaginaEmbasa, juntarEmbasa, paginasEmbasa } from "./leitores/embasa.mjs";
 import { interpretarSeinfra, tabelaAtualSeinfra, vigenciaSeinfra } from "./leitores/seinfra.mjs";
+import { dataPorExtenso, interpretarSiurb } from "./leitores/siurb.mjs";
+import { interpretarDersp } from "./leitores/dersp.mjs";
+import { interpretarCompesa } from "./leitores/compesa.mjs";
+import { interpretarAgesul } from "./leitores/agesul.mjs";
+import { interpretarSedop } from "./leitores/sedop.mjs";
 import { LeituraError } from "./util.mjs";
 
 const SICRO_BASE = "https://www.gov.br/dnit/pt-br/x/relatorios-sicro/sudeste";
@@ -88,34 +93,36 @@ describe("IOPES", () => {
 });
 
 describe("GOINFRA", () => {
-  const pagina = `<div class="la-wrap" id="la_1" data-base="/wp-content/uploads/sites/77/tabela-de-composicao/118"></div>
-    <script>const ajaxUrl  = 'https://goias.gov.br/goinfra/wp-admin/admin-ajax.php';</script>`;
-  const arq = (nome) => `<li><a href="https://goias.gov.br/goinfra/wp-content/uploads/118/arquivos/${encodeURIComponent(nome)}">${nome}</a></li>`;
-  const lista = (...extras) => `<div class="la-branch"><ul>
-    ${arq("Tabela de Preços - JUNHO-2012 Clique aqui para download.pdf")}
-    ${arq("OBRAS CIVIS - TABELA 337 - ABRIL-2026 - SEM DESONERAÇÃO - Publicada em 01-07-2026. Clique aqui.xls")}
-    ${arq("OBRAS CIVIS - TABELA 336 - ABRIL-2026 - COM DESONERAÇÃO - Publicada em 01-07-2026. Clique aqui.pdf")}
-    ${arq("OBRAS CIVIS - TABELA 334 - FEVEREIRO-2026 - SEM DESONERAÇÃO - Publicada em 05-05-2026. Clique aqui.xls")}
-    ${arq("OBRAS CIVIS - TABELA 206 - MAIO-2023 - SEM DESONERAÇÃO - REVISADA Clique aqui.xls")}
-    ${extras.map(arq).join("")}</ul><a href="#" class="la-page">2</a></div>`;
-  const AJAX = "https://goias.gov.br/goinfra/wp-admin/admin-ajax.php";
+  const CDN = "http://cdn.goinfra.go.gov.br/site/arquivos/arquivos";
+  const bloco = (t, pasta) => `<p>${t}<a href="${CDN}/${pasta}/Custo.pdf">Clique aqui para download em PDF</a> <a href="${CDN}/${pasta}/Custo.xls">XLS</a></p>`;
+  const civil = (...extras) => `<main><p><a href="https://goias.gov.br/goinfra/categoria/obras-civis/">Obras Civis</a></p>
+    ${extras.join("")}
+    ${bloco("OBRAS CIVIS – TABELA 349 – AGOSTO/2026 – SEM DESONERAÇÃO – Publicada em 09/11/2026.", "Obras%20Civis/T349_S")}
+    ${bloco("OBRAS CIVIS – TABELA 348 – AGOSTO/2026 – COM DESONERAÇÃO – Publicada em 09/11/2026.", "Obras%20Civis/T348_C")}
+    ${bloco("OBRAS CIVIS – TABELA 343 – JUNHO/2026 – SEM DESONERAÇÃO – Publicada em 09/09/2026.", "Obras%20Civis/T343_S")}
+    <p>NOTA REVISIONAL – T336 E T337 – SETEMBRO/2026 – Publicada em 04/09/2026.<a href="${CDN}/Obras%20Civis/Nota_06.pdf">PDF</a></p></main>`;
+  const URL_GO = "https://goias.gov.br/goinfra/relatorio-sintetico-de-composicoes-118/";
 
-  it("lê da página o endpoint e a pasta da lista", () => {
-    expect(configGoinfra(pagina, "https://goias.gov.br/goinfra/x/")).toEqual({
-      ajaxUrl: AJAX, base: "/wp-content/uploads/sites/77/tabela-de-composicao/118",
-    });
-  });
-
-  it("separa mês de referência da data de publicação e agrupa as tabelas do mês", () => {
-    const [item] = interpretarGoinfra(lista(), AJAX).itens;
-    expect(item).toMatchObject({ referencia: "2026-04", rotulo: "Abril/2026 (tabelas 336, 337)", publicadoEm: "2026-07-01" });
+  it("Civil: agrupa as tabelas do mês mais recente e ignora o mês da nota revisional", () => {
+    const r = interpretarGoinfra(civil(), URL_GO);
+    expect(r.itens[0]).toMatchObject({ referencia: "2026-08", rotulo: "Agosto/2026 (tabelas 348, 349)", publicadoEm: "2026-11-09" });
+    expect(r.observacao).toMatch(/1 nota/);
   });
 
   it("nota revisional nova muda a assinatura da versão atual", () => {
-    const antes = interpretarGoinfra(lista(), AJAX).itens[0].arquivos;
-    const depois = interpretarGoinfra(lista("Nota Revisional 04-09-2026.pdf"), AJAX);
+    const antes = interpretarGoinfra(civil(), URL_GO).itens[0].arquivos;
+    const depois = interpretarGoinfra(civil(`<p>NOTA REVISIONAL 07 – Publicada em 01/12/2026.<a href="${CDN}/Nota_07.pdf">PDF</a></p>`), URL_GO);
     expect(depois.itens[0].arquivos.length).toBe(antes.length + 1);
-    expect(depois.observacao).toMatch(/1 nota/);
+  });
+
+  it("Rodoviária: número da tabela vem da pasta no CDN", () => {
+    const html = `<main>${bloco("Custos de Referencial de Serviços – AGOSTO/2026 – Publicada em 04/11/2026.", "Obras%20Rodoviarias/T345")}
+      ${bloco("Custos de Referencial de Serviços – JUNHO/2026 – Publicada em 09/09/2026.", "Obras%20Rodoviarias/T339")}</main>`;
+    expect(interpretarGoinfra(html, URL_GO).itens[0]).toMatchObject({ referencia: "2026-08", rotulo: "Agosto/2026 (tabela 345)", publicadoEm: "2026-11-04" });
+  });
+
+  it("falha sem parágrafo de tabela com link", () => {
+    expect(() => interpretarGoinfra("<main><p>Serviço temporariamente indisponível</p></main>", URL_GO)).toThrow(LeituraError);
   });
 });
 
@@ -261,5 +268,112 @@ describe("SEINFRA", () => {
   it("tabela nova sem vigência publicada é falha de leitura", () => {
     expect(() => vigenciaSeinfra(anteriores, "https://x/", "029")).toThrow(LeituraError);
     expect(() => tabelaAtualSeinfra("<p>em manutenção</p>", "https://x/")).toThrow(LeituraError);
+  });
+});
+
+describe("SIURB", () => {
+  const URL_SP = "https://prefeitura.sp.gov.br/web/obras/w/tabelas_de_custos/355179";
+  const doc = (f) => `<a href="https://prefeitura.sp.gov.br/documents/d/obras/${f}">x</a>`;
+  const html = (rev = 2) => `<div class="psp-agencies-content__subtitle">Data-Base:&nbsp;Julho de 2026</div>
+    <p>As tabelas data-base Julho de 2026 são as últimas versões disponíveis e foram publicadas no dia 16 de setembro de 2026, com rerratificação publicada no dia 1 de outubro de 2026.</p>
+    ${doc("onerada-sem-des-bdi-julho-2026-1-xls")}
+    ${doc(`onerada-sem-des-comp-custos-unit-infra-julho-2026-${rev}-xls`)}
+    ${doc("desonerada-com-des-comp-custos-unid-infra-jul26-2-xls")}
+    ${doc("onerada-sem-des-comp-custos-unit-edif-julho-2026-2-xls")}
+    ${doc("desonerada-com-des-comp-custos-unit-edif-jul26-2-xls")}
+    <a href="https://www.prefeitura.sp.gov.br/cidade/secretarias/upload/infraestrutura/x.xls">antigo</a>
+    ${doc("onerada-sem-des-comp-custos-unit-infra-jan-26-2-xls")}`;
+
+  it("um item por base, só com arquivos da data-base atual", () => {
+    const r = interpretarSiurb(html(), URL_SP);
+    expect(r.itens.map((i) => [i.chave, i.referencia, i.publicadoEm, i.arquivos.length])).toEqual([
+      ["edif", "2026-07", "2026-10-01", 2],
+      ["infra", "2026-07", "2026-10-01", 2],
+    ]);
+    expect(r.observacao).toBe("rerratificada em 01/10/2026");
+  });
+
+  it("revisão de um arquivo muda só a assinatura da base dele", () => {
+    const [edif1, infra1] = interpretarSiurb(html(2), URL_SP).itens;
+    const [edif2, infra2] = interpretarSiurb(html(3), URL_SP).itens;
+    expect(edif2.arquivos).toEqual(edif1.arquivos);
+    expect(infra2.arquivos).not.toEqual(infra1.arquivos);
+  });
+
+  it("data por extenso", () => {
+    expect(dataPorExtenso("1 de outubro de 2026")).toBe("2026-10-01");
+  });
+
+  it("falha sem o subtítulo da data-base", () => {
+    expect(() => interpretarSiurb("<p>Tabelas de custos</p>", URL_SP)).toThrow(LeituraError);
+  });
+});
+
+describe("DERSP", () => {
+  const html = `<select name="cboTPU" id="cboTPU"><option value="">Selecione uma data</option>
+    <option value="TPU_07_2026.zip">31/07/2026</option><option value="TPU_04_2026.zip">30/04/2026</option></select>`;
+
+  it("a tabela mais recente do select", () => {
+    expect(interpretarDersp(html, "http://200.144.30.103/tpu-internet/").itens[0]).toMatchObject({ referencia: "2026-07", rotulo: "Julho/2026" });
+  });
+
+  it("falha sem opções de TPU", () => {
+    expect(() => interpretarDersp("<select id='cboTPU'><option value=''>Selecione</option></select>", "http://x/")).toThrow(LeituraError);
+  });
+});
+
+describe("COMPESA", () => {
+  const up = "https://servicos.compesa.com.br/wp-content/uploads";
+  const html = `<a href="${up}/2025/10/Formulario-de-Due-Diligence.zip">x</a>
+    <a href="${up}/2026/12/T.C.-2026.DB-10.2026_ANALITICA-COM-DESONERACAO-1-1-39.pdf">a</a>
+    <a href="${up}/2026/12/T.C.2026.DB-10.2026_SINTETICA-SEM-DESONERACAO.xlsx">b</a>`;
+
+  it("data-base do nome do arquivo, mês do envio na observação", () => {
+    const r = interpretarCompesa(html, "https://servicos.compesa.com.br/engenharia/");
+    expect(r.itens[0]).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026" });
+    expect(r.itens[0].arquivos).toHaveLength(2);
+    expect(r.observacao).toBe("arquivos enviados em 12/2026");
+  });
+
+  it("falha sem arquivos da tabela", () => {
+    expect(() => interpretarCompesa(`<a href="${up}/2025/06/caderno.pdf">x</a>`, "https://x/")).toThrow(LeituraError);
+  });
+});
+
+describe("AGESUL", () => {
+  const boletim = (t, f) => `<div class="boletim-info"><h2>${t}</h2><p class="boletim-info-data">30/06/2026</p>
+    <a class="btn-visualizar" href="https://www.agesul.ms.gov.br/wp-content/uploads/${f}">Visualizar</a></div>`;
+  const html = boletim("Boletim Junho 2026 com Desoneração", "2026/09/JUN_COM.pdf")
+    + boletim("Boletim Junho 2026 sem Desoneração", "2026/09/JUN_SEM.pdf")
+    + boletim("Boletim de Serviços Agesul Janeiro 2026 com Desoneração", "2026/04/JAN.pdf");
+
+  it("maior mês entre os títulos", () => {
+    const [item] = interpretarAgesul(html, "https://www.agesul.ms.gov.br/informativos/boletins/").itens;
+    expect(item).toMatchObject({ referencia: "2026-06", rotulo: "Junho/2026" });
+    expect(item.arquivos).toHaveLength(2);
+  });
+
+  it("falha sem boletins", () => {
+    expect(() => interpretarAgesul("<p>Em manutenção</p>", "https://x/")).toThrow(LeituraError);
+  });
+});
+
+describe("SEDOP", () => {
+  const html = `<article><div class="field-name-body">
+    <p><strong>2025</strong></p><p><em>Outubro</em></p><p><a href="/f/out25.pdf">- Planilha de custo</a></p>
+    <div><strong>2026</strong></div><div>&nbsp;</div><div><em>Março</em></div>
+    <div><a href="/f/mar26.pdf">- Planilha de custo</a></div>
+    <div><strong><em>Outubro</em></strong></div><div><a href="/f/out26.pdf">- Planilha</a></div><div><a href="/f/cpus26.pdf">- CCU</a></div>
+    <div><em>Dezembro:</em></div>
+  </div></article>`;
+
+  it("último ano → mês com link (mês sem link ainda não conta)", () => {
+    const [item] = interpretarSedop(html, "https://www.seop.pa.gov.br/planilha-de-custo-0").itens;
+    expect(item).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026" });
+    expect(item.arquivos).toHaveLength(2);
+  });
+
+  it("falha sem a estrutura ano → mês → link", () => {
+    expect(() => interpretarSedop("<article><p>Planilha de custo</p></article>", "https://x/")).toThrow(LeituraError);
   });
 });

@@ -4,12 +4,17 @@
 import { interpretarSicro } from "./leitores/sicro.mjs";
 import { interpretarSudecap } from "./leitores/sudecap.mjs";
 import { interpretarIopes } from "./leitores/iopes.mjs";
-import { configGoinfra, interpretarGoinfra } from "./leitores/goinfra.mjs";
+import { interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
 import { interpretarOrse } from "./leitores/orse.mjs";
 import { interpretarPaginaEmbasa, juntarEmbasa, paginasEmbasa } from "./leitores/embasa.mjs";
 import { interpretarSeinfra, tabelaAtualSeinfra, vigenciaSeinfra } from "./leitores/seinfra.mjs";
+import { interpretarSiurb } from "./leitores/siurb.mjs";
+import { interpretarDersp } from "./leitores/dersp.mjs";
+import { interpretarCompesa } from "./leitores/compesa.mjs";
+import { interpretarAgesul } from "./leitores/agesul.mjs";
+import { interpretarSedop } from "./leitores/sedop.mjs";
 // SINAPI: leitor pronto em ./leitores/sinapi.mjs, mas fora da rodada: a CAIXA nega acesso (403)
 // aos servidores do GitHub. Fica para conferência manual.
 
@@ -43,12 +48,19 @@ export const FONTES = [
   {
     id: "goinfra-civil",
     nome: "AGETOP Civil (GOINFRA)",
-    // O endereço antigo (www.goinfra.go.gov.br/Relatorio-Sintetico-de-Composicoes/118) redireciona para cá.
-    url: "https://goias.gov.br/goinfra/relatorio-sintetico-de-composicoes/",
+    // Página pública da tabela de obras civis (o antigo /Relatorio-Sintetico-de-Composicoes/118).
+    url: "https://goias.gov.br/goinfra/relatorio-sintetico-de-composicoes-118/",
     async coletar(http) {
-      const { ajaxUrl, base } = configGoinfra(await http.texto(this.url), this.url);
-      const form = new URLSearchParams({ action: "la_load_folder", rel: "arquivos", level: "2", page: "1", per: "100", ord: "desc", base });
-      return interpretarGoinfra(await http.texto(ajaxUrl, { method: "POST", body: form }), ajaxUrl);
+      return interpretarGoinfra(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "goinfra-rodoviaria",
+    nome: "AGETOP Rodoviária (GOINFRA)",
+    // Custo Referencial de Serviços (o antigo /Custo-Referencial-de-Servicos/89).
+    url: "https://goias.gov.br/goinfra/obras-rodoviarias/custos-referenciais/projetos-e-consultoria/projetos-e-consultoria-tabelas/obras-rodoviarias-custo-referencial-de-servicos/",
+    async coletar(http) {
+      return interpretarGoinfra(await http.texto(this.url), this.url);
     },
   },
   {
@@ -108,6 +120,48 @@ export const FONTES = [
       const tabela = tabelaAtualSeinfra(await http.texto(this.url), this.url);
       const anteriores = "https://www.ce.gov.br/seinfra/tabela-de-custos-2/anteriores-old/";
       return interpretarSeinfra(tabela, vigenciaSeinfra(await http.texto(anteriores), anteriores, tabela.atual));
+    },
+  },
+  {
+    id: "siurb",
+    nome: "SIURB (Prefeitura de SP)",
+    url: "https://prefeitura.sp.gov.br/web/obras/w/tabelas_de_custos/355179", // edificações e infra
+    async coletar(http) {
+      return interpretarSiurb(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "dersp",
+    nome: "DERSP (TPU)",
+    // Só HTTP, em IP fixo: é o destino do botão "Baixar Arquivos" do site do DER-SP.
+    url: "http://200.144.30.103/tpu-internet/",
+    async coletar(http) {
+      return interpretarDersp(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "compesa",
+    nome: "COMPESA",
+    url: "https://servicos.compesa.com.br/engenharia/",
+    async coletar(http) {
+      return interpretarCompesa(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "agesul",
+    nome: "AGESUL",
+    url: "https://www.agesul.ms.gov.br/informativos/boletins/",
+    async coletar(http) {
+      return interpretarAgesul(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "sedop",
+    nome: "SEDOP (SEOP-PA)",
+    // Não usar /planilha-de-custo (sem -0): cópia antiga, parada em março/2026.
+    url: "https://www.seop.pa.gov.br/planilha-de-custo-0",
+    async coletar(http) {
+      return interpretarSedop(await http.texto(this.url), this.url);
     },
   },
 ];

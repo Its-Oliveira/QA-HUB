@@ -26,7 +26,10 @@ describe("catálogo", () => {
   it("segue a ordem de regiões do OrçaFascio", () => {
     const ordem = CATALOGO.map((b) => REGIOES.indexOf(b.regiao));
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
-    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual(["SICRO3", "IOPES", "SUDECAP", "ORSE", "SEINFRA", "EMBASA", "CAERN", "AGETOP CIVIL", "DERPR"]);
+    expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual([
+      "SICRO3", "IOPES", "SIURB", "SIURB INFRA", "SUDECAP", "DERSP", "ORSE", "SEINFRA", "EMBASA", "CAERN", "COMPESA",
+      "AGESUL", "AGETOP CIVIL", "AGETOP RODOVIARIA", "SEDOP", "DERPR",
+    ]);
   });
 });
 

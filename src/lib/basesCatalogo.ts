@@ -27,12 +27,12 @@ export const CATALOGO: BaseCatalogo[] = [
 
   { regiao: "Sudeste", nome: "SETOP", local: "Central - MG", versaoOrcafascio: "2025-10" },
   { regiao: "Sudeste", nome: "IOPES", local: "Espírito Santo - ES", versaoOrcafascio: "2025-12", fonte: { id: "iopes" } },
-  { regiao: "Sudeste", nome: "SIURB", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
-  { regiao: "Sudeste", nome: "SIURB INFRA", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
+  { regiao: "Sudeste", nome: "SIURB", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "siurb", chave: "edif" } },
+  { regiao: "Sudeste", nome: "SIURB INFRA", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "siurb", chave: "infra" } },
   { regiao: "Sudeste", nome: "SUDECAP", local: "Minas Gerais - MG", versaoOrcafascio: "2026-04", fonte: { id: "sudecap" } },
   { regiao: "Sudeste", nome: "CPOS", local: "São Paulo - SP", versaoOrcafascio: "2025-09" },
   { regiao: "Sudeste", nome: "FDE", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
-  { regiao: "Sudeste", nome: "DERSP", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
+  { regiao: "Sudeste", nome: "DERSP", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "dersp" } },
   { regiao: "Sudeste", nome: "EMOP", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2026-03" },
   { regiao: "Sudeste", nome: "SCO", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2025-11" },
 
@@ -41,13 +41,13 @@ export const CATALOGO: BaseCatalogo[] = [
   { regiao: "Nordeste", nome: "CAEMA", local: "Maranhão - MA", versaoOrcafascio: "2019-12" },
   { regiao: "Nordeste", nome: "EMBASA", local: "Bahia - BA", versaoOrcafascio: "2025-06", fonte: { id: "embasa" } },
   { regiao: "Nordeste", nome: "CAERN", local: "Rio Grande do Norte - RN", versaoOrcafascio: "2026-01", fonte: { id: "caern" } },
-  { regiao: "Nordeste", nome: "COMPESA", local: "Pernambuco - PE", versaoOrcafascio: "2024-07" },
+  { regiao: "Nordeste", nome: "COMPESA", local: "Pernambuco - PE", versaoOrcafascio: "2024-07", fonte: { id: "compesa" } },
 
-  { regiao: "Centro-Oeste", nome: "AGESUL", local: "Mato Grosso do Sul - MS", versaoOrcafascio: "2026-01" },
+  { regiao: "Centro-Oeste", nome: "AGESUL", local: "Mato Grosso do Sul - MS", versaoOrcafascio: "2026-01", fonte: { id: "agesul" } },
   { regiao: "Centro-Oeste", nome: "AGETOP CIVIL", local: "Goiás - GO", versaoOrcafascio: "2025-12", fonte: { id: "goinfra-civil" } },
-  { regiao: "Centro-Oeste", nome: "AGETOP RODOVIARIA", local: "Goiás - GO", versaoOrcafascio: "2025-12" },
+  { regiao: "Centro-Oeste", nome: "AGETOP RODOVIARIA", local: "Goiás - GO", versaoOrcafascio: "2025-12", fonte: { id: "goinfra-rodoviaria" } },
 
-  { regiao: "Norte", nome: "SEDOP", local: "Pará - PA", versaoOrcafascio: "2026-03" },
+  { regiao: "Norte", nome: "SEDOP", local: "Pará - PA", versaoOrcafascio: "2026-03", fonte: { id: "sedop" } },
 
   { regiao: "Sul", nome: "DERPR", local: "Paraná - PR", versaoOrcafascio: "2025-08", fonte: { id: "derpr" } },
 ];

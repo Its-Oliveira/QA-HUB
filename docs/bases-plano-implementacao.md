@@ -2,7 +2,13 @@
 
 Pesquisa feita em 04/12/2026, com o mesmo User-Agent do coletor, poucas visitas por site, respeitando o robots.txt e sem contornar bloqueio. O acesso pelo GitHub foi testado com o workflow manual **Bases de preços - sondagem de fontes** (execução 47399485829), que visita cada página uma vez.
 
-## Resumo
+## Situação em 04/12/2026 (depois do lote 1)
+
+- **Feito:** a AGETOP Civil passou a ler a página pública (Tabela 349, Agosto/2026). O lote 1 entrou: SIURB, SIURB INFRA, DERSP, COMPESA, AGESUL e SEDOP. A **AGETOP Rodoviária** entrou junto, porque a planilha da equipe aponta para o antigo `/Custo-Referencial-de-Servicos/89`, que é a série "Custo Referencial de Serviços" (T345). O Lovable precisa cadastrar as fontes novas: veja `docs/bases-lote1-lovable.md`.
+- **CPOS/CDHU:** a planilha usa o boletim da CDHU com login. Fica na conferência manual.
+- **SEDOP:** a planilha aponta para `/planilha-de-custo`, que é a cópia parada em março/2026. O coletor usa `/planilha-de-custo-0`.
+
+## Resumo (pesquisa inicial)
 
 Hoje o coletor lê 9 fontes. 7 funcionam no GitHub: SICRO, SUDECAP, IOPES, AGETOP Civil, DERPR, CAERN e SEINFRA. ORSE e EMBASA foram bloqueadas pelo GitHub.
 
