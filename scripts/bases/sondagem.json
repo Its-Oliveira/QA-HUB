@@ -1,0 +1,13 @@
+[
+  { "base": "SIURB / SIURB INFRA", "url": "https://prefeitura.sp.gov.br/web/obras/w/tabelas_de_custos/355179" },
+  { "base": "DERSP (TPU)", "url": "http://200.144.30.103/tpu-internet/" },
+  { "base": "CPOS", "url": "https://www.cpos.sp.gov.br/" },
+  { "base": "CDHU (composições)", "url": "https://www.cdhu.sp.gov.br/cdhu/Transpar%C3%AAncia/Licitacoes%20e%20Contratos/Tabela%20de%20Composicao%20de%20Servicos" },
+  { "base": "SCO-Rio", "url": "https://www2.rio.rj.gov.br/sco/PesqServSCO.cfm" },
+  { "base": "EMOP (indício)", "url": "https://www.rj.gov.br/emop/catalogos-emop" },
+  { "base": "COMPESA", "url": "https://servicos.compesa.com.br/engenharia/" },
+  { "base": "AGESUL", "url": "https://www.agesul.ms.gov.br/informativos/boletins/" },
+  { "base": "AGETOP Rodoviária", "url": "https://goias.gov.br/goinfra/obras-rodoviarias/custos-referenciais/projetos-e-consultoria/projetos-e-consultoria-tabelas/obras-rodoviarias-custo-referencial-de-servicos/" },
+  { "base": "AGETOP Civil (página)", "url": "https://goias.gov.br/goinfra/relatorio-sintetico-de-composicoes-118/" },
+  { "base": "SEDOP (SEOP-PA)", "url": "https://www.seop.pa.gov.br/planilha-de-custo-0" }
+]

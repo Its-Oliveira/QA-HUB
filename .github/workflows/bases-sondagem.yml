@@ -1,0 +1,24 @@
+name: Bases de preços - sondagem de fontes
+
+# Só manual. Visita uma vez cada página de scripts/bases/sondagem.json para saber se o site
+# atende os servidores do GitHub antes de criarmos o leitor. Não envia nada ao QA Hub.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sondar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Sondar
+        env:
+          NODE_EXTRA_CA_CERTS: scripts/bases/certificados/intermediarios.pem
+        run: node --no-deprecation scripts/bases/sondagem.mjs
