@@ -1,0 +1,80 @@
+# Plano: bases com login (credenciais configuradas no QA Hub)
+
+Objetivo: na aba **Bases de Preços**, um modal onde você cadastra o usuário e a senha de cada base que exige login. A automação entra no site com essa conta, lê a versão publicada e segue a mesma regra das outras fontes (`mudou`, `sem_mudanca` ou `falhou`; falha nunca vira "sem novidade").
+
+## O que as páginas de login mostram (sondagem de 07/12/2026)
+
+Visitei cada página de login uma vez, **sem** entrar com nenhuma conta.
+
+| Base | Como é o login | Dá para automatizar? |
+| --- | --- | --- |
+| **CDHU** (CPOS/CDHU) | Formulário PHP simples: CPF/CNPJ, senha e um campo oculto de proteção. Sem captcha. | **Sim.** É o mais simples. |
+| **FDE** | Página ASP.NET clássica (campos `__VIEWSTATE`). Sem captcha. | **Sim.** |
+| **SBC** | Sistema antigo (Magic xpa, `mgw?wlapp=SBC`) dentro de um frame, em ISO-8859-1. Sem captcha. | **Provavelmente.** Precisa ver o que vem depois do login e se a conta aceita duas sessões ao mesmo tempo. |
+| **EMOP** | O link da planilha (`cad_catalogo.asp`) cai na busca do site novo. Não achei a tela de login do catálogo. O site também derruba conexões do GitHub. | **A investigar.** |
+| **SETOP** (SICOR-MG, portal DER-MG) | Aplicação React com **Google reCAPTCHA invisível** no login, além do botão gov.br. | **Não.** Não contornamos captcha. Fica na conferência manual. |
+
+Nenhum dos sites publica robots.txt que proíba o acesso. A SETOP fica de fora pelo captcha.
+
+## Onde a automação vai rodar: dentro do Supabase, não no GitHub
+
+O repositório é público, então os logs do GitHub Actions também são. Se a senha passasse pelo runner do GitHub, qualquer erro com o conteúdo da página ou com a requisição poderia expor a conta da empresa para qualquer pessoa. Por isso:
+
+- **As senhas nunca saem do Supabase.** Quem faz o login é uma Edge Function nova, `bases-coletor-login`, que lê a senha do cofre e conversa direto com o site.
+- O workflow do GitHub só **chama** essa função no fim da rodada, com o `X-Webhook-Secret` que já existe. Ele nunca vê usuário nem senha. Assim, a checagem diária e o botão "Rodar automação" continuam iguais.
+- A função entrega o resultado para a `bases-checagem-webhook`, no mesmo formato do coletor. Não duplica a lógica de gravação.
+
+Alternativa descartada: buscar a senha no runner do GitHub e mascarar nos logs. Um único descuido (uma página de erro no resumo, um `console.log`) publicaria a senha. Só faria sentido com repositório privado ou runner próprio.
+
+## Como a senha é guardada
+
+- **Supabase Vault:** a senha fica criptografada no banco e só a service role lê (`vault.create_secret` / `vault.decrypted_secrets`). Se o Lovable Cloud não liberar o Vault, use AES-GCM com uma chave no secret `BASES_CREDENCIAIS_CHAVE`, que só as Edge Functions enxergam.
+- Tabela `bases_credenciais`:
+  - `fonte_id` (pk)
+  - `usuario`
+  - `segredo_id` (referência ao Vault)
+  - `ativa`
+  - `atualizado_em`, `atualizado_por`
+  - `ultimo_login_ok_em`
+  - `ultimo_erro`
+  - `bloqueada_por_senha` (boolean)
+
+  O RLS fica ligado e **sem policies**: o front não lê essa tabela.
+- **A senha nunca volta.** Nenhuma resposta de API devolve a senha. O modal mostra só "senha salva em 07/12/2026". Para trocar, digita-se uma nova; deixar o campo vazio mantém a atual.
+- **Nada de senha em log:** nenhuma função registra corpo de requisição nem HTML de página logada, que pode ter dados da conta.
+
+## O modal no QA Hub
+
+Um botão **"Credenciais"** ao lado de "Agendamento". Ele abre uma lista com as bases que exigem login (SBC, FDE, CDHU e, se der, EMOP). Cada linha tem:
+
+- **Usuário** (e-mail, CPF ou CNPJ) e **Senha** (campo de senha, só escrita).
+- Chave **Ativa**.
+- **Testar login:** só entra e sai do site. Responde "Login OK" ou o motivo da falha. Não lê versão nem grava checagem.
+- **Remover.**
+- Situação: último login OK, ou o erro.
+
+Na tabela da tela, essas bases deixam de mostrar "Sem automação" e passam a mostrar o resultado da checagem, com um selo "via login".
+
+A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá para automatizar".
+
+## Regras da automação com login
+
+- **Um login por dia por base,** com logout no fim. A função atende uma base por chamada, para caber nos limites de tempo e de CPU das Edge Functions; o workflow chama uma vez para cada base.
+- **Senha errada não insiste.** Se o site disser que a senha é inválida, a função marca `bloqueada_por_senha` e para de tentar até alguém salvar outra senha. Assim a conta não é bloqueada por tentativas repetidas. Na tela aparece: "Login recusado: atualize a senha".
+- **Captcha, bloqueio ou página diferente:** fica como `falhou`, com conferência manual. Nunca contornar.
+- **Sem credencial cadastrada:** a base continua "Sem automação".
+
+## Fases
+
+1. **Descoberta (depende de você).** Para cada base (CDHU, FDE, SBC e EMOP), eu preciso saber onde a versão aparece depois do login. Também testo se os sites respondem aos servidores do Supabase. Se bloquearem como bloqueiam o GitHub, o plano muda antes de construir qualquer coisa.
+2. **Cofre e modal.** O Lovable cria a tabela, o Vault e a função `bases-credenciais` (listar, salvar, remover, testar). Eu faço o modal. Ao final, você já cadastra as contas pelo QA Hub e pode **apagar as senhas da planilha**.
+3. **Leitores com login,** uma base por vez, começando pela CDHU, que é a mais simples. Depois FDE, SBC e EMOP.
+4. **Integração.** O workflow chama `bases-coletor-login`, e a tela mostra o selo "via login" e as falhas de login.
+
+## O que eu preciso de você
+
+1. **Não me mande senhas.** Elas vão só pelo modal, quando ele existir.
+2. **Onde está a versão:** para CDHU, FDE, SBC e EMOP, entre normalmente e me mande um print da tela onde aparece a versão ou a data-base mais recente, cobrindo nome e dados da conta. Se der, mande também a página salva (Ctrl+S). Para a EMOP, me diga por qual tela você entra.
+3. **Termos de uso:** confirme se as contas podem ser usadas por um robô uma vez por dia. Isso vale principalmente para o SBC, que é pago e tem parceria com o OrçaFascio.
+4. **Sessão única:** se alguém do time estiver logado no SBC (ou em outra) quando o robô entrar, a pessoa é derrubada? Se sim, rodamos num horário em que ninguém usa.
+5. **A planilha:** hoje ela abre sem login para quem tiver o link e mostra as senhas. Restrinja o acesso agora e troque as senhas quando o modal estiver pronto.
