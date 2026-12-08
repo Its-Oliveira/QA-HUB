@@ -16,6 +16,12 @@ Visitei cada página de login uma vez, **sem** entrar com nenhuma conta.
 
 Nenhum dos sites publica robots.txt que proíba o acesso. A SETOP fica de fora pelo captcha.
 
+## Depois do login (prints de 08/12/2026)
+
+- **SBC:** a página inicial ("Conteúdo do Informativo") já mostra a versão. É a primeira linha da tabela "Composições Analíticas e Insumos", coluna **Mês** (hoje **Dezembro/2026**, e o OrçaFascio está em 10/2026). Basta entrar, ler essa linha e sair. Não precisa de mais nenhum clique.
+- **FDE:** a tela "Meus produtos" só tem botões, sem versão. Falta ver "Download de Tabelas de Preços" ou "Consulta à Listagem de Preços". **A conta permite 1 acesso simultâneo** e o site pede para sair pelo menu "Sair". Então o robô **sempre** sai pelo "Sair", inclusive quando dá erro, e roda num horário em que ninguém usa a conta. Se alguém estiver logado, o robô registra `falhou` e não derruba a pessoa.
+- **CDHU:** a página inicial só tem o texto de apresentação. Falta ver "Tabela de Custo" ou "Download Arquivos". A conta está no CPF de uma pessoa; se existir conta no CNPJ da empresa, é melhor usar essa.
+
 ## Onde a automação vai rodar: dentro do Supabase, não no GitHub
 
 O repositório é público, então os logs do GitHub Actions também são. Se a senha passasse pelo runner do GitHub, qualquer erro com o conteúdo da página ou com a requisição poderia expor a conta da empresa para qualquer pessoa. Por isso:
