@@ -1,5 +1,5 @@
 // Cliente da Edge Function bases-credenciais: usuário e senha das bases que exigem login.
-// A senha só vai do modal para o backend (Vault); nenhuma resposta a devolve.
+// A senha só vai do modal para o backend (cifrada no servidor); nenhuma resposta a devolve.
 
 import { supabase } from "@/integrations/supabase/client";
 

@@ -2,6 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { safeEqual } from "../_shared/auth.ts";
 import { FONTES_LOGIN, checar, criarSessao } from "../_shared/basesLogin.ts";
+import { chaveDoCofre, decifrarSenha } from "../_shared/basesCofre.ts";
 
 // Checagem das bases com login. Chamada pelo workflow bases-coletor.yml no fim da rodada, com
 // X-Webhook-Secret = BASES_WEBHOOK_SECRET. O GitHub não recebe usuário nem senha: o login acontece
@@ -24,12 +25,13 @@ Deno.serve(async (req) => {
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   try {
-    let consulta = db.from("bases_credenciais").select("fonte_id, usuario, bloqueada_por_senha").eq("ativa", true);
+    let consulta = db.from("bases_credenciais").select("fonte_id, usuario, senha_cifrada, bloqueada_por_senha").eq("ativa", true);
     if (typeof body?.fonte_id === "string") consulta = consulta.eq("fonte_id", body.fonte_id);
     const { data: credenciais, error } = await consulta;
     if (error) throw error;
 
     const resultados = [];
+    const chave = credenciais?.length ? await chaveDoCofre(Deno.env.get("BASES_CREDENCIAIS_CHAVE")) : null;
     for (const cred of credenciais ?? []) {
       const fonte = FONTES_LOGIN.find((f) => f.id === cred.fonte_id);
       if (!fonte) continue;
@@ -39,8 +41,15 @@ Deno.serve(async (req) => {
           motivo: "login pausado: a senha foi recusada; salve outra em Credenciais", conferenciaManual: true, itens: [] });
         continue;
       }
-      const { data: senha, error: sErr } = await db.rpc("bases_credencial_senha", { p_fonte: fonte.id });
-      if (sErr || !senha) continue;
+      if (!cred.senha_cifrada) continue;
+      let senha: string;
+      try {
+        senha = await decifrarSenha(chave!, fonte.id, cred.senha_cifrada);
+      } catch (e) {
+        resultados.push({ id: fonte.id, checadoEm: new Date().toISOString(), status: "falhou", tipoFalha: "leitura",
+          motivo: (e as Error).message, conferenciaManual: true, itens: [] });
+        continue;
+      }
       const { data: anteriores } = await db.from("bases_itens").select("chave, referencia, assinatura, publicado_em").eq("fonte_id", fonte.id);
       const r = await checar(fonte, criarSessao(), cred.usuario, senha, anteriores ?? []);
       resultados.push(r.resultado);

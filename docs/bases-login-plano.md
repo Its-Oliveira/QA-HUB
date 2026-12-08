@@ -19,7 +19,7 @@ Nenhum dos sites publica robots.txt que proíba o acesso. A SETOP fica de fora p
 ## Situação em 08/12/2026 (implementado)
 
 - **CDHU (CPOS):** não precisa de login. A tela "Download Arquivos" preenche o combo de versões com `POST combo_boletim.php`, que responde sem sessão (e o site não tem robots.txt). Hoje está no **Boletim 203, a partir de 04/09/2026**. Entrou no coletor do GitHub como fonte `cdhu` e está ligada à CPOS no catálogo (o OrçaFascio mostra 09/2025, que é o boletim 199, de 29/09/2025).
-- **SBC:** pronto para usar o login. O modal "Credenciais", o cofre (Vault) e as funções `bases-credenciais` e `bases-coletor-login` estão no repositório, e o workflow chama a checagem com login no fim da rodada. O leitor segue a tela inicial mostrada no print. O botão **Testar login** e a primeira rodada confirmam se está certo; se a leitura falhar, fica como `falhou`.
+- **SBC:** pronto para usar o login. O modal "Credenciais", a senha cifrada (AES-GCM) e as funções `bases-credenciais` e `bases-coletor-login` estão no repositório, e o workflow chama a checagem com login no fim da rodada. O leitor segue a tela inicial mostrada no print. O botão **Testar login** e a primeira rodada confirmam se está certo; se a leitura falhar, fica como `falhou`.
 - **FDE:** a versão fica em "Download de Tabelas de Preços" (hoje **Outubro/2026, vigência 27/11/2026**). Mas o site **esconde o formulário de login** de quem não se identifica como navegador comum e mostra "navegador não suportado". Para automatizar, o robô teria de se passar por Chrome, o que contorna a regra do site. Fica na conferência manual, a menos que você decida diferente ou a FDE autorize (`produtos_tecnicos@fde.sp.gov.br`).
 - **SETOP:** captcha. Conferência manual.
 - **EMOP:** conferência manual.
@@ -43,11 +43,11 @@ Alternativa descartada: buscar a senha no runner do GitHub e mascarar nos logs. 
 
 ## Como a senha é guardada
 
-- **Supabase Vault:** a senha fica criptografada no banco e só a service role lê (`vault.create_secret` / `vault.decrypted_secrets`). Se o Lovable Cloud não liberar o Vault, use AES-GCM com uma chave no secret `BASES_CREDENCIAIS_CHAVE`, que só as Edge Functions enxergam.
+- **AES-256-GCM nas Edge Functions** (`_shared/basesCofre.ts`). A chave fica no secret `BASES_CREDENCIAIS_CHAVE`, que só as Edge Functions enxergam, e o banco guarda só o texto cifrado (`senha_cifrada`). O Vault foi descartado em 08/12/2026 porque o Lovable bloqueia SQL que o use.
 - Tabela `bases_credenciais`:
   - `fonte_id` (pk)
   - `usuario`
-  - `segredo_id` (referência ao Vault)
+  - `senha_cifrada` (`v1:iv:dados`, com o id da fonte como dado autenticado)
   - `ativa`
   - `atualizado_em`, `atualizado_por`
   - `ultimo_login_ok_em`
@@ -82,7 +82,7 @@ A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá 
 ## Fases
 
 1. **Descoberta (depende de você).** Para cada base (CDHU, FDE e SBC), eu preciso saber onde a versão aparece depois do login. Também testo se os sites respondem aos servidores do Supabase. Se bloquearem como bloqueiam o GitHub, o plano muda antes de construir qualquer coisa.
-2. **Cofre e modal.** O Lovable cria a tabela, o Vault e a função `bases-credenciais` (listar, salvar, remover, testar). Eu faço o modal. Ao final, você já cadastra as contas pelo QA Hub e pode **apagar as senhas da planilha**.
+2. **Cofre e modal.** O Lovable cria a tabela, o secret da chave e a função `bases-credenciais` (listar, salvar, remover, testar). Eu faço o modal. Ao final, você já cadastra as contas pelo QA Hub e pode **apagar as senhas da planilha**.
 3. **Leitores com login,** uma base por vez, começando pela CDHU, que é a mais simples. Depois FDE e SBC.
 4. **Integração.** O workflow chama `bases-coletor-login`, e a tela mostra o selo "via login" e as falhas de login.
 

@@ -1,5 +1,5 @@
 // Bases de preços que exigem login. Roda só nas Edge Functions (bases-coletor-login e
-// bases-credenciais): usuário e senha vêm do Vault e nunca passam pelo GitHub.
+// bases-credenciais): usuário e senha vêm do banco (senha cifrada, ver basesCofre.ts) e nunca passam pelo GitHub.
 //
 // Sem APIs do Deno aqui: o arquivo é testado pelo Vitest (src/test/basesLogin.test.ts).
 // Regras: nunca registrar senha, corpo de requisição nem HTML de página logada em log.
