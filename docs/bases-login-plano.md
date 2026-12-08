@@ -16,6 +16,15 @@ Visitei cada página de login uma vez, **sem** entrar com nenhuma conta.
 
 Nenhum dos sites publica robots.txt que proíba o acesso. A SETOP fica de fora pelo captcha.
 
+## Situação em 08/12/2026 (implementado)
+
+- **CDHU (CPOS):** não precisa de login. A tela "Download Arquivos" preenche o combo de versões com `POST combo_boletim.php`, que responde sem sessão (e o site não tem robots.txt). Hoje está no **Boletim 203, a partir de 04/09/2026**. Entrou no coletor do GitHub como fonte `cdhu` e está ligada à CPOS no catálogo (o OrçaFascio mostra 09/2025, que é o boletim 199, de 29/09/2025).
+- **SBC:** pronto para usar o login. O modal "Credenciais", o cofre (Vault) e as funções `bases-credenciais` e `bases-coletor-login` estão no repositório, e o workflow chama a checagem com login no fim da rodada. O leitor segue a tela inicial mostrada no print. O botão **Testar login** e a primeira rodada confirmam se está certo; se a leitura falhar, fica como `falhou`.
+- **FDE:** a versão fica em "Download de Tabelas de Preços" (hoje **Outubro/2026, vigência 27/11/2026**). Mas o site **esconde o formulário de login** de quem não se identifica como navegador comum e mostra "navegador não suportado". Para automatizar, o robô teria de se passar por Chrome, o que contorna a regra do site. Fica na conferência manual, a menos que você decida diferente ou a FDE autorize (`produtos_tecnicos@fde.sp.gov.br`).
+- **SETOP:** captcha. Conferência manual.
+- **EMOP:** conferência manual.
+- Backend: `docs/bases-login-lovable.md`.
+
 ## Depois do login (prints de 08/12/2026)
 
 - **SBC:** a página inicial ("Conteúdo do Informativo") já mostra a versão. É a primeira linha da tabela "Composições Analíticas e Insumos", coluna **Mês** (hoje **Dezembro/2026**, e o OrçaFascio está em 10/2026). Basta entrar, ler essa linha e sair. Não precisa de mais nenhum clique.

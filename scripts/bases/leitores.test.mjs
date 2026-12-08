@@ -16,6 +16,7 @@ import { interpretarDersp } from "./leitores/dersp.mjs";
 import { interpretarCompesa } from "./leitores/compesa.mjs";
 import { interpretarAgesul } from "./leitores/agesul.mjs";
 import { interpretarSedop } from "./leitores/sedop.mjs";
+import { interpretarCdhu } from "./leitores/cdhu.mjs";
 import { LeituraError } from "./util.mjs";
 
 const SICRO_BASE = "https://www.gov.br/dnit/pt-br/x/relatorios-sicro/sudeste";
@@ -375,5 +376,18 @@ describe("SEDOP", () => {
 
   it("falha sem a estrutura ano → mês → link", () => {
     expect(() => interpretarSedop("<article><p>Planilha de custo</p></article>", "https://x/")).toThrow(LeituraError);
+  });
+});
+
+describe("CDHU", () => {
+  const combo = JSON.stringify([["203", "203 - A partir de 04/09/2026"], ["202", "202 - A partir de 30/06/2026"], ["199", "199 - A partir de 29/09/2025"]]);
+
+  it("maior boletim, com o mês do início da vigência", () => {
+    expect(interpretarCdhu(combo).itens[0]).toMatchObject({ referencia: "2026-09", rotulo: "Boletim 203", publicadoEm: "2026-09-04" });
+  });
+
+  it("falha se vier HTML (tela de login) em vez do JSON", () => {
+    expect(() => interpretarCdhu("<html><form>login</form></html>")).toThrow(LeituraError);
+    expect(() => interpretarCdhu("[]")).toThrow(LeituraError);
   });
 });

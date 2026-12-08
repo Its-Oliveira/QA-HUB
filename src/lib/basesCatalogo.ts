@@ -23,14 +23,14 @@ export interface BaseCatalogo {
 export const CATALOGO: BaseCatalogo[] = [
   { regiao: "Nacional", nome: "SINAPI", local: "São Paulo - SP", versaoOrcafascio: "2026-03" },
   { regiao: "Nacional", nome: "SICRO3", local: "São Paulo - SP", versaoOrcafascio: "2026-07", fonte: { id: "sicro-sudeste", chave: "SP" } },
-  { regiao: "Nacional", nome: "SBC", local: "SPO - São Paulo - SP", versaoOrcafascio: "2026-10" },
+  { regiao: "Nacional", nome: "SBC", local: "SPO - São Paulo - SP", versaoOrcafascio: "2026-10", fonte: { id: "sbc" } },
 
   { regiao: "Sudeste", nome: "SETOP", local: "Central - MG", versaoOrcafascio: "2025-10" },
   { regiao: "Sudeste", nome: "IOPES", local: "Espírito Santo - ES", versaoOrcafascio: "2025-12", fonte: { id: "iopes" } },
   { regiao: "Sudeste", nome: "SIURB", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "siurb", chave: "edif" } },
   { regiao: "Sudeste", nome: "SIURB INFRA", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "siurb", chave: "infra" } },
   { regiao: "Sudeste", nome: "SUDECAP", local: "Minas Gerais - MG", versaoOrcafascio: "2026-04", fonte: { id: "sudecap" } },
-  { regiao: "Sudeste", nome: "CPOS", local: "São Paulo - SP", versaoOrcafascio: "2025-09" },
+  { regiao: "Sudeste", nome: "CPOS", local: "São Paulo - SP", versaoOrcafascio: "2025-09", fonte: { id: "cdhu" } },
   { regiao: "Sudeste", nome: "FDE", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
   { regiao: "Sudeste", nome: "DERSP", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "dersp" } },
   { regiao: "Sudeste", nome: "EMOP", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2026-03" },

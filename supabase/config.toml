@@ -19,3 +19,9 @@ verify_jwt = false
 
 [functions.bases-automacao]
 verify_jwt = false
+
+[functions.bases-credenciais]
+verify_jwt = false
+
+[functions.bases-coletor-login]
+verify_jwt = false

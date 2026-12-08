@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { BotaoCredenciais } from "@/components/bases/CredenciaisBases";
 import {
   execucaoAtiva,
   formatarHora,
@@ -83,6 +84,7 @@ export function AcoesAutomacao() {
           Acompanhar no GitHub <ExternalLink className="h-3 w-3" />
         </a>
       )}
+      <BotaoCredenciais />
       <Button variant="outline" onClick={() => setAberto(true)} disabled={!estado && !error}>
         <CalendarClock className="h-4 w-4" />
         Agendamento

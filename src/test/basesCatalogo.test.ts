@@ -27,7 +27,7 @@ describe("catálogo", () => {
     const ordem = CATALOGO.map((b) => REGIOES.indexOf(b.regiao));
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
     expect(CATALOGO.filter((b) => b.fonte).map((b) => b.nome)).toEqual([
-      "SICRO3", "IOPES", "SIURB", "SIURB INFRA", "SUDECAP", "DERSP", "ORSE", "SEINFRA", "EMBASA", "CAERN", "COMPESA",
+      "SICRO3", "SBC", "IOPES", "SIURB", "SIURB INFRA", "SUDECAP", "CPOS", "DERSP", "ORSE", "SEINFRA", "EMBASA", "CAERN", "COMPESA",
       "AGESUL", "AGETOP CIVIL", "AGETOP RODOVIARIA", "SEDOP", "DERPR",
     ]);
   });

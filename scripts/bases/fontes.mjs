@@ -15,6 +15,7 @@ import { interpretarDersp } from "./leitores/dersp.mjs";
 import { interpretarCompesa } from "./leitores/compesa.mjs";
 import { interpretarAgesul } from "./leitores/agesul.mjs";
 import { interpretarSedop } from "./leitores/sedop.mjs";
+import { interpretarCdhu, URL_COMBO_CDHU } from "./leitores/cdhu.mjs";
 // SINAPI: leitor pronto em ./leitores/sinapi.mjs, mas fora da rodada: a CAIXA nega acesso (403)
 // aos servidores do GitHub. Fica para conferência manual.
 
@@ -162,6 +163,20 @@ export const FONTES = [
     url: "https://www.seop.pa.gov.br/planilha-de-custo-0",
     async coletar(http) {
       return interpretarSedop(await http.texto(this.url), this.url);
+    },
+  },
+  {
+    id: "cdhu",
+    nome: "CPOS/CDHU (Boletim)",
+    url: "https://app.cdhu.sp.gov.br/boletim/download.php",
+    async coletar(http) {
+      // Mesma chamada que a tela faz para montar o combo "Versão do Boletim" (sem desoneração).
+      const corpo = await http.texto(URL_COMBO_CDHU, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "desonera=1",
+      });
+      return interpretarCdhu(corpo);
     },
   },
 ];
