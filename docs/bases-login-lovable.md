@@ -1,6 +1,6 @@
 # Prompt para o Lovable: credenciais das bases com login, CDHU, SBC e fontes do Nordeste
 
-Copie tudo abaixo da linha e mande para o Lovable. Este prompt já inclui o cadastro de ORSE, EMBASA e SEINFRA-CE. Não precisa mandar `docs/bases-novas-fontes-lovable.md` separado.
+Copie tudo abaixo da linha e mande para o Lovable. ORSE, EMBASA e SEINFRA-CE já estão cadastradas (a rodada de 08/12 gravou as três); o insert delas abaixo não muda nada se já existirem.
 
 ---
 
@@ -9,7 +9,7 @@ Copie tudo abaixo da linha e mande para o Lovable. Este prompt já inclui o cada
 O monitor da aba **Bases de Preços** ganhou duas coisas:
 
 1. **Bases com login.** Um modal "Credenciais" guarda usuário e senha das bases que exigem login (por enquanto, o SBC). A senha fica no **Supabase Vault**, só as Edge Functions a leem, e ela nunca volta para o front.
-2. **Fontes novas:** `cdhu` e `sbc`, além de `orse`, `embasa` e `seinfra`, que ainda não foram cadastradas.
+2. **Fontes novas:** `cdhu` e `sbc`. O insert também repete `orse`, `embasa` e `seinfra` com `on conflict do nothing`, por segurança.
 
 O código já está no repositório. **Não reescreva nem altere** estes arquivos:
 
