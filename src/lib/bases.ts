@@ -82,6 +82,16 @@ export function situacaoDoItem(item: Item | null): Situacao {
   return "em_dia";
 }
 
+/**
+ * Marca "sendo atualizada": alguém começou a importar a versão nova no OrçaFascio. Só vale enquanto
+ * a base tem pendência (nova versão ou republicada); marcar como importada limpa a marca.
+ */
+export function emAtualizacao(item: Item | null, situacao: Situacao | "sem_automacao"): { desde: string; referencia: string | null } | null {
+  if (!item?.em_atualizacao_desde) return null;
+  if (situacao !== "nova_versao" && situacao !== "republicada") return null;
+  return { desde: item.em_atualizacao_desde, referencia: item.em_atualizacao_referencia };
+}
+
 /** Uma linha por item (no SICRO, uma por estado); fonte sem item ainda aparece, como "sem leitura". */
 export function montarLinhas(fontes: Fonte[], itens: Item[], checagens: Checagem[], agora = new Date()): Linha[] {
   const ultimaPorFonte = new Map<string, Checagem>();

@@ -4,6 +4,7 @@ import {
   formatarDataPublicacao,
   formatarReferencia,
   formatarRotulo,
+  emAtualizacao,
   montarLinhas,
   situacaoDoItem,
   ultimaExecucao,
@@ -24,6 +25,9 @@ const item = (over: Partial<Item> = {}): Item => ({
   versao_orcafascio: null,
   versao_orcafascio_atualizada_em: null,
   versao_orcafascio_atualizada_por: null,
+  em_atualizacao_desde: null,
+  em_atualizacao_por: null,
+  em_atualizacao_referencia: null,
   ...over,
 });
 
@@ -125,5 +129,18 @@ describe("formatarRotulo", () => {
   it("sem rótulo, usa a referência", () => {
     expect(formatarRotulo("", "2026-12", "numero")).toBe("12/2026");
     expect(formatarRotulo(null, "2026-12", "nome")).toBe("dez/2026");
+  });
+});
+
+describe("emAtualizacao", () => {
+  const marcado = item({ referencia: "2026-10", em_atualizacao_desde: "2026-12-08T15:00:00Z", em_atualizacao_referencia: "2026-10" });
+  it("vale enquanto a base tem pendência", () => {
+    expect(emAtualizacao(marcado, "nova_versao")).toEqual({ desde: "2026-12-08T15:00:00Z", referencia: "2026-10" });
+    expect(emAtualizacao(marcado, "republicada")).not.toBeNull();
+  });
+  it("some quando a base fica em dia ou sem marca", () => {
+    expect(emAtualizacao(marcado, "em_dia")).toBeNull();
+    expect(emAtualizacao(item({ referencia: "2026-10" }), "nova_versao")).toBeNull();
+    expect(emAtualizacao(null, "nova_versao")).toBeNull();
   });
 });

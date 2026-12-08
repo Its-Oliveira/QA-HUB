@@ -255,6 +255,9 @@ export type Database = {
           assinatura: string | null
           chave: string
           detectado_em: string | null
+          em_atualizacao_desde: string | null
+          em_atualizacao_por: string | null
+          em_atualizacao_referencia: string | null
           fonte_id: string
           publicado_em: string | null
           referencia: string | null
@@ -269,6 +272,9 @@ export type Database = {
           assinatura?: string | null
           chave?: string
           detectado_em?: string | null
+          em_atualizacao_desde?: string | null
+          em_atualizacao_por?: string | null
+          em_atualizacao_referencia?: string | null
           fonte_id: string
           publicado_em?: string | null
           referencia?: string | null
@@ -282,6 +288,9 @@ export type Database = {
           assinatura?: string | null
           chave?: string
           detectado_em?: string | null
+          em_atualizacao_desde?: string | null
+          em_atualizacao_por?: string | null
+          em_atualizacao_referencia?: string | null
           fonte_id?: string
           publicado_em?: string | null
           referencia?: string | null

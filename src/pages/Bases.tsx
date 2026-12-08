@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   CircleDashed,
+  Hammer,
   Clock,
   Database,
   ExternalLink,
@@ -27,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   checagemAtrasada,
+  emAtualizacao,
   formatarDataPublicacao,
   formatarReferencia,
   formatarRotulo,
@@ -67,7 +69,7 @@ const statusChecagem: Record<Checagem["status"], { label: string; tom: Tom; icon
   falhou: { label: "Falhou", tom: "destructive", icone: XCircle },
 };
 
-type Filtro = "todas" | "monitoradas" | "pendencias" | "falhas";
+type Filtro = "todas" | "monitoradas" | "pendencias" | "atualizando" | "falhas";
 
 // Preferência de quem está vendo (só neste navegador): como mostrar a versão no OrçaFascio.
 const CHAVE_FORMATO = "bases:formato-versao";
@@ -82,6 +84,9 @@ const PENDENTES: LinhaCatalogo["situacao"][] = ["nova_versao", "republicada", "n
 
 const relativo = (iso: string | null | undefined) =>
   iso ? formatDistanceToNow(new Date(iso), { addSuffix: true, locale: ptBR }) : "nunca";
+
+const formatarDataHora = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const Chip = ({ tom, icone: Icone, children }: { tom: Tom; icone?: LucideIcon; children: ReactNode }) => (
   <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${tons[tom].chip}`}>
@@ -162,13 +167,17 @@ const Bases = () => {
   const novas = catalogo.filter((c) => c.situacao === "nova_versao" || c.situacao === "republicada").length;
   const emDia = catalogo.filter((c) => c.situacao === "em_dia").length;
   const comFalha = catalogo.filter(falhou).length;
+  const atualizando = (c: LinhaCatalogo) => !!emAtualizacao(c.linha?.item ?? null, c.situacao);
+  const qtdAtualizando = catalogo.filter(atualizando).length;
   const semAutomacao = catalogo.length - monitoradas.length;
 
   const naRegiao = catalogo.filter((c) => regiao === "todas" || c.base.regiao === regiao);
   const passaFiltro = (c: LinhaCatalogo) =>
     filtro === "pendencias"
       ? PENDENTES.includes(c.situacao)
-      : filtro === "falhas"
+      : filtro === "atualizando"
+        ? atualizando(c)
+        : filtro === "falhas"
         ? falhou(c)
         : filtro === "monitoradas"
           ? !!c.linha
@@ -187,6 +196,10 @@ const Bases = () => {
         versao_orcafascio: versao,
         versao_orcafascio_atualizada_em: new Date().toISOString(),
         versao_orcafascio_atualizada_por: user?.id ?? null,
+        // a versão foi informada/importada: a marca "sendo atualizada" perde o sentido
+        em_atualizacao_desde: null,
+        em_atualizacao_por: null,
+        em_atualizacao_referencia: null,
       })
       .eq("fonte_id", l.fonte.id)
       .eq("chave", l.chave);
@@ -198,6 +211,27 @@ const Bases = () => {
     setEditando(null);
     queryClient.invalidateQueries({ queryKey: ["bases_itens"] });
     toast.success(`${c.base.nome}: versão no OrçaFascio atualizada`);
+  };
+
+  const marcarAtualizacao = async (c: LinhaCatalogo, iniciar: boolean) => {
+    const l = c.linha!;
+    setSalvando(true);
+    const { error } = await supabase
+      .from("bases_itens")
+      .update(
+        iniciar
+          ? { em_atualizacao_desde: new Date().toISOString(), em_atualizacao_por: user?.id ?? null, em_atualizacao_referencia: l.item?.referencia ?? null }
+          : { em_atualizacao_desde: null, em_atualizacao_por: null, em_atualizacao_referencia: null },
+      )
+      .eq("fonte_id", l.fonte.id)
+      .eq("chave", l.chave);
+    setSalvando(false);
+    if (error) {
+      toast.error("Não foi possível salvar a marcação");
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ["bases_itens"] });
+    toast.success(iniciar ? `${c.base.nome}: marcada como sendo atualizada` : `${c.base.nome}: marcação removida`);
   };
 
   // ---- Pedaços reaproveitados na tabela (desktop) e nos cards (celular) ----
@@ -322,7 +356,42 @@ const Bases = () => {
 
   const situacao = (c: LinhaCatalogo) => {
     const s = situacaoInfo[c.situacao];
-    return <Chip tom={s.tom} icone={s.icone}>{s.label}</Chip>;
+    const chip = <Chip tom={s.tom} icone={s.icone}>{s.label}</Chip>;
+    const item = c.linha?.item ?? null;
+    if (c.situacao !== "nova_versao" && c.situacao !== "republicada") return chip;
+    const marca = emAtualizacao(item, c.situacao);
+    if (!marca) {
+      return (
+        <div className="flex flex-col items-start gap-2">
+          {chip}
+          <button
+            disabled={salvando}
+            onClick={() => marcarAtualizacao(c, true)}
+            className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+          >
+            <Hammer className="h-3 w-3" /> Marcar como sendo atualizada
+          </button>
+        </div>
+      );
+    }
+    const versao = marca.referencia && marca.referencia !== item?.referencia ? ` (${formatarReferencia(marca.referencia, formato)})` : "";
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <Chip tom="primary" icone={Hammer}>Sendo atualizada{versao}</Chip>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+          desde {formatarDataHora(marca.desde)}
+          <button
+            disabled={salvando}
+            onClick={() => marcarAtualizacao(c, false)}
+            aria-label="Remover marcação de sendo atualizada"
+            title="Remover marcação"
+            className="rounded p-0.5 hover:bg-secondary hover:text-foreground disabled:opacity-40"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      </div>
+    );
   };
 
   const checagem = (c: LinhaCatalogo) => {
@@ -353,6 +422,7 @@ const Bases = () => {
     { id: "todas", label: "Todas", qtd: naRegiao.length },
     { id: "monitoradas", label: "Monitoradas", qtd: naRegiao.filter((c) => c.linha).length },
     { id: "pendencias", label: "Pendências", qtd: naRegiao.filter((c) => PENDENTES.includes(c.situacao)).length },
+    { id: "atualizando", label: "Sendo atualizadas", qtd: naRegiao.filter(atualizando).length },
     { id: "falhas", label: "Falhas", qtd: naRegiao.filter(falhou).length },
   ];
 
@@ -411,7 +481,7 @@ const Bases = () => {
           valor={relativo(ultima)}
           detalhe={automacao ? (agendaPausada ? "agendamento pausado" : `roda todo dia às ${formatarHora(automacao.agenda.hora)}`) : undefined}
         />
-        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe="publicadas e não importadas" />
+        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe={qtdAtualizando ? `publicadas e não importadas · ${qtdAtualizando} sendo atualizada${qtdAtualizando > 1 ? "s" : ""}` : "publicadas e não importadas"} />
         <Resumo icone={XCircle} tom={comFalha ? "destructive" : "muted"} rotulo="Bases com falha" valor={comFalha} detalhe="na última leitura" />
         <Resumo
           icone={CheckCircle2}

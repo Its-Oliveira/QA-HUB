@@ -14,6 +14,9 @@ const item = (over: Partial<Item>): Item => ({
   versao_orcafascio: null,
   versao_orcafascio_atualizada_em: null,
   versao_orcafascio_atualizada_por: null,
+  em_atualizacao_desde: null,
+  em_atualizacao_por: null,
+  em_atualizacao_referencia: null,
   ...over,
 });
 
