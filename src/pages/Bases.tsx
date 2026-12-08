@@ -197,9 +197,10 @@ const Bases = () => {
         versao_orcafascio_atualizada_em: new Date().toISOString(),
         versao_orcafascio_atualizada_por: user?.id ?? null,
         // a versão foi informada/importada: a marca "sendo atualizada" perde o sentido
-        em_atualizacao_desde: null,
-        em_atualizacao_por: null,
-        em_atualizacao_referencia: null,
+        // (só manda as colunas se a marca existir, para não depender delas)
+        ...(l.item?.em_atualizacao_desde
+          ? { em_atualizacao_desde: null, em_atualizacao_por: null, em_atualizacao_referencia: null }
+          : {}),
       })
       .eq("fonte_id", l.fonte.id)
       .eq("chave", l.chave);
