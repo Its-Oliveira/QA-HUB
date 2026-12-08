@@ -9,9 +9,9 @@ Visitei cada página de login uma vez, **sem** entrar com nenhuma conta.
 | Base | Como é o login | Dá para automatizar? |
 | --- | --- | --- |
 | **CDHU** (CPOS/CDHU) | Formulário PHP simples: CPF/CNPJ, senha e um campo oculto de proteção. Sem captcha. | **Sim.** É o mais simples. |
-| **FDE** | Página ASP.NET clássica (campos `__VIEWSTATE`). Sem captcha. | **Sim.** |
+| **FDE** | Página ASP.NET clássica (campos `__VIEWSTATE`). Pessoa jurídica entra com CNPJ e senha; pessoa física, só pelo gov.br. Sem captcha. | **Sim, com a conta de CNPJ.** |
 | **SBC** | Sistema antigo (Magic xpa, `mgw?wlapp=SBC`) dentro de um frame, em ISO-8859-1. Sem captcha. | **Provavelmente.** Precisa ver o que vem depois do login e se a conta aceita duas sessões ao mesmo tempo. |
-| **EMOP** | O link da planilha (`cad_catalogo.asp`) cai na busca do site novo. Não achei a tela de login do catálogo. O site também derruba conexões do GitHub. | **A investigar.** |
+| **EMOP** | Não dá para validar. | **Não.** Fica na conferência manual (decisão de 08/12/2026). |
 | **SETOP** (SICOR-MG, portal DER-MG) | Aplicação React com **Google reCAPTCHA invisível** no login, além do botão gov.br. | **Não.** Não contornamos captcha. Fica na conferência manual. |
 
 Nenhum dos sites publica robots.txt que proíba o acesso. A SETOP fica de fora pelo captcha.
@@ -45,7 +45,7 @@ Alternativa descartada: buscar a senha no runner do GitHub e mascarar nos logs. 
 
 ## O modal no QA Hub
 
-Um botão **"Credenciais"** ao lado de "Agendamento". Ele abre uma lista com as bases que exigem login (SBC, FDE, CDHU e, se der, EMOP). Cada linha tem:
+Um botão **"Credenciais"** ao lado de "Agendamento". Ele abre uma lista com as bases que exigem login (SBC, FDE e CDHU). Cada linha tem:
 
 - **Usuário** (e-mail, CPF ou CNPJ) e **Senha** (campo de senha, só escrita).
 - Chave **Ativa**.
@@ -55,7 +55,7 @@ Um botão **"Credenciais"** ao lado de "Agendamento". Ele abre uma lista com as 
 
 Na tabela da tela, essas bases deixam de mostrar "Sem automação" e passam a mostrar o resultado da checagem, com um selo "via login".
 
-A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá para automatizar".
+A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá para automatizar". A EMOP não aparece: fica na conferência manual.
 
 ## Regras da automação com login
 
@@ -66,15 +66,15 @@ A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá 
 
 ## Fases
 
-1. **Descoberta (depende de você).** Para cada base (CDHU, FDE, SBC e EMOP), eu preciso saber onde a versão aparece depois do login. Também testo se os sites respondem aos servidores do Supabase. Se bloquearem como bloqueiam o GitHub, o plano muda antes de construir qualquer coisa.
+1. **Descoberta (depende de você).** Para cada base (CDHU, FDE e SBC), eu preciso saber onde a versão aparece depois do login. Também testo se os sites respondem aos servidores do Supabase. Se bloquearem como bloqueiam o GitHub, o plano muda antes de construir qualquer coisa.
 2. **Cofre e modal.** O Lovable cria a tabela, o Vault e a função `bases-credenciais` (listar, salvar, remover, testar). Eu faço o modal. Ao final, você já cadastra as contas pelo QA Hub e pode **apagar as senhas da planilha**.
-3. **Leitores com login,** uma base por vez, começando pela CDHU, que é a mais simples. Depois FDE, SBC e EMOP.
+3. **Leitores com login,** uma base por vez, começando pela CDHU, que é a mais simples. Depois FDE e SBC.
 4. **Integração.** O workflow chama `bases-coletor-login`, e a tela mostra o selo "via login" e as falhas de login.
 
 ## O que eu preciso de você
 
 1. **Não me mande senhas.** Elas vão só pelo modal, quando ele existir.
-2. **Onde está a versão:** para CDHU, FDE, SBC e EMOP, entre normalmente e me mande um print da tela onde aparece a versão ou a data-base mais recente, cobrindo nome e dados da conta. Se der, mande também a página salva (Ctrl+S). Para a EMOP, me diga por qual tela você entra.
+2. **Onde está a versão:** para CDHU, FDE e SBC, entre normalmente e me mande um print da tela **depois do login** onde aparece a versão ou a data-base mais recente, cobrindo nome e dados da conta. Se der, mande também a página salva (Ctrl+S). As telas de login já recebi em 08/12/2026.
 3. **Termos de uso:** confirme se as contas podem ser usadas por um robô uma vez por dia. Isso vale principalmente para o SBC, que é pago e tem parceria com o OrçaFascio.
 4. **Sessão única:** se alguém do time estiver logado no SBC (ou em outra) quando o robô entrar, a pessoa é derrubada? Se sim, rodamos num horário em que ninguém usa.
 5. **A planilha:** hoje ela abre sem login para quem tiver o link e mostra as senhas. Restrinja o acesso agora e troque as senhas quando o modal estiver pronto.
