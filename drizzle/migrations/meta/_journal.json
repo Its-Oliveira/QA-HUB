@@ -43,6 +43,13 @@
       "when": 1796752584471,
       "tag": "0005_bases_credenciais",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796761562115,
+      "tag": "0006_bases_itens_em_atualizacao",
+      "breakpoints": true
     }
   ]
 }
