@@ -19,7 +19,7 @@ export async function chaveDoCofre(base64: string | undefined): Promise<CryptoKe
     throw new CofreError("BASES_CREDENCIAIS_CHAVE inválida");
   }
   if (bytes.length !== 32) throw new CofreError("BASES_CREDENCIAIS_CHAVE ausente ou sem 32 bytes");
-  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", bytes as Uint8Array<ArrayBuffer>, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 export async function cifrarSenha(chave: CryptoKey, fonteId: string, senha: string): Promise<string> {
