@@ -180,6 +180,51 @@ export type Database = {
           },
         ]
       }
+      bases_credenciais: {
+        Row: {
+          ativa: boolean
+          atualizado_em: string
+          atualizado_por: string | null
+          bloqueada_por_senha: boolean
+          fonte_id: string
+          senha_cifrada: string | null
+          ultimo_erro: string | null
+          ultimo_login_ok_em: string | null
+          usuario: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          atualizado_em?: string
+          atualizado_por?: string | null
+          bloqueada_por_senha?: boolean
+          fonte_id: string
+          senha_cifrada?: string | null
+          ultimo_erro?: string | null
+          ultimo_login_ok_em?: string | null
+          usuario: string
+        }
+        Update: {
+          ativa?: boolean
+          atualizado_em?: string
+          atualizado_por?: string | null
+          bloqueada_por_senha?: boolean
+          fonte_id?: string
+          senha_cifrada?: string | null
+          ultimo_erro?: string | null
+          ultimo_login_ok_em?: string | null
+          usuario?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bases_credenciais_fonte_id_fkey"
+            columns: ["fonte_id"]
+            isOneToOne: true
+            referencedRelation: "bases_fontes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bases_fontes: {
         Row: {
           ativa: boolean

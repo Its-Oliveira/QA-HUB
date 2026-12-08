@@ -36,6 +36,13 @@
       "when": 1796750846898,
       "tag": "0004_bases_fontes_cdhu_sbc",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796752584471,
+      "tag": "0005_bases_credenciais",
+      "breakpoints": true
     }
   ]
 }
