@@ -29,6 +29,7 @@ import {
   checagemAtrasada,
   formatarDataPublicacao,
   formatarReferencia,
+  formatarRotulo,
   montarLinhas,
   ultimaExecucao,
   type Checagem,
@@ -237,7 +238,7 @@ const Bases = () => {
     if (!item?.referencia) return <span className="text-sm text-muted-foreground">Ainda não lida</span>;
     return (
       <div>
-        <p className="font-medium text-foreground">{item.rotulo || formatarReferencia(item.referencia)}</p>
+        <p className="font-medium text-foreground">{formatarRotulo(item.rotulo, item.referencia, formato)}</p>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           {item.publicado_em && (
             <span className="inline-flex items-center gap-1">
@@ -446,8 +447,8 @@ const Bases = () => {
           </div>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>Versão no OrçaFascio:</span>
-            <div className="inline-flex rounded-lg border border-border bg-background p-1" role="radiogroup" aria-label="Formato da versão no OrçaFascio">
+            <span>Formato do mês:</span>
+            <div className="inline-flex rounded-lg border border-border bg-background p-1" role="radiogroup" aria-label="Formato do mês nas versões">
               {(["numero", "nome"] as FormatoMes[]).map((f) => (
                 <button
                   key={f}

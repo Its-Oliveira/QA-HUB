@@ -43,6 +43,21 @@ export function formatarReferencia(ref: string | null | undefined, formato: Form
   return formato === "numero" ? `${m[2]}/${m[1]}` : `${NOMES_MES[Number(m[2]) - 1]}/${m[1]}`;
 }
 
+/**
+ * Rótulo da última versão publicada no formato escolhido na tela. Rótulos que começam por
+ * "Mês/AAAA" ("Agosto/2026 (tabelas 348, 349)") viram "08/2026 (tabelas 348, 349)" no formato
+ * número; os outros ("Boletim 203", "Tabela 028") ficam como vieram da fonte.
+ */
+export function formatarRotulo(rotulo: string | null | undefined, ref: string | null | undefined, formato: FormatoMes = "nome"): string {
+  if (!rotulo) return formatarReferencia(ref, formato);
+  if (formato === "nome") return rotulo;
+  const m = rotulo.match(/^\s*([A-Za-zÀ-ÿ]+)\.?\s*\/\s*(\d{4})(.*)$/s);
+  if (!m) return rotulo;
+  const chave = m[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().slice(0, 3);
+  const mes = NOMES_MES.indexOf(chave);
+  return mes < 0 ? rotulo : `${String(mes + 1).padStart(2, "0")}/${m[2]}${m[3]}`;
+}
+
 /** "2026-09-08" → "08/09/2026"; "2026-11" → "nov/2026". */
 export function formatarDataPublicacao(valor: string | null | undefined): string {
   if (!valor) return "—";

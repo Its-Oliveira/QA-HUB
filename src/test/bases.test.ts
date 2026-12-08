@@ -3,6 +3,7 @@ import {
   checagemAtrasada,
   formatarDataPublicacao,
   formatarReferencia,
+  formatarRotulo,
   montarLinhas,
   situacaoDoItem,
   ultimaExecucao,
@@ -107,5 +108,22 @@ describe("atraso da checagem diária", () => {
     expect(checagemAtrasada("2026-12-04T11:00:00Z", agora)).toBe(false);
     expect(checagemAtrasada("2026-12-03T11:00:00Z", agora)).toBe(true);
     expect(checagemAtrasada(null, agora)).toBe(true);
+  });
+});
+
+describe("formatarRotulo", () => {
+  it("troca o nome do mês pelo número no formato número", () => {
+    expect(formatarRotulo("Agosto/2026", "2026-08", "numero")).toBe("08/2026");
+    expect(formatarRotulo("Março/2026 (tabelas 348, 349)", "2026-03", "numero")).toBe("03/2026 (tabelas 348, 349)");
+    expect(formatarRotulo("JULHO/2026 - Revisado", "2026-07", "numero")).toBe("07/2026 - Revisado");
+  });
+  it("mantém o rótulo no formato nome e quando não é mês", () => {
+    expect(formatarRotulo("Agosto/2026", "2026-08", "nome")).toBe("Agosto/2026");
+    expect(formatarRotulo("Boletim 203", "2026-09", "numero")).toBe("Boletim 203");
+    expect(formatarRotulo("Tabela 028", "2026-01", "numero")).toBe("Tabela 028");
+  });
+  it("sem rótulo, usa a referência", () => {
+    expect(formatarRotulo("", "2026-12", "numero")).toBe("12/2026");
+    expect(formatarRotulo(null, "2026-12", "nome")).toBe("dez/2026");
   });
 });
