@@ -1,6 +1,6 @@
 name: Bases de preços - sondagem em São Paulo
 
-# Teste manual: SEDOP, ORSE e EMBASA dão timeout nas máquinas do GitHub (EUA). Este workflow chama
+# Teste manual: SEDOP, ORSE e EMBASA dão timeout (e o SINAPI, 403) nas máquinas do GitHub (EUA). Este workflow chama
 # a Edge Function bases-sondagem-br duas vezes: forçando a região sa-east-1 (São Paulo) e sem
 # forçar (região padrão), e mostra só status e tempo de cada site. Nada de conteúdo de página.
 on:
