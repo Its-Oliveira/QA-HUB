@@ -19,6 +19,12 @@ import {
 
 const analisar: Analisador = (html) => new JSDOM(html).window.document as never;
 
+describe("fontes lidas de São Paulo", () => {
+  it("SINAPI fica fora da rodada (a CAIXA nega a automação)", () => {
+    expect(FONTES_BRASIL.map((f) => f.id)).toEqual(["sedop", "orse", "embasa", "sco-rio"]);
+  });
+});
+
 describe("leitores das bases do Brasil", () => {
   it("SINAPI: maior AAAA-MM e primeira data do mês", () => {
     const corpo = JSON.stringify({ d: { results: [
@@ -88,7 +94,7 @@ describe("acesso", () => {
     expect(robotsPermite(robots, "https://x/privado/publico/1")).toBe(true);
   });
 
-  it("segue o 302 com cookie da CAIXA e confere robots antes", async () => {
+  it("segue o 302 com cookie para o mesmo endereço e confere robots antes", async () => {
     const pedidos: string[] = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       const cookie = (init.headers as Record<string, string>).Cookie;
@@ -98,8 +104,8 @@ describe("acesso", () => {
       return new Response(JSON.stringify({ d: { results: [{ FileLeafRef: "SINAPI-2026-10-formato-xlsx.zip", Modified: "2026-11-12T09:00:00Z" }] } }), { headers: { "content-type": "application/json" } });
     }) as unknown as typeof fetch;
     const s = comRobots(criarSessao(fetchImpl, 15));
-    const l = await FONTES_BRASIL.find((f) => f.id === "sinapi")!.ler(s, analisar);
-    expect(l.itens[0].referencia).toBe("2026-10");
+    const r = await s.texto("https://www.caixa.gov.br/_api/web/lists/getbytitle('Downloads')/Items", { headers: { Accept: "application/json;odata=verbose" } });
+    expect(interpretarSinapi(r.html).itens[0].referencia).toBe("2026-10");
     expect(pedidos).toEqual(["/robots.txt", "/robots.txt +cookie", "/_api/web/lists/getbytitle('Downloads')/Items +cookie"]);
   });
 

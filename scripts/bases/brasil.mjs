@@ -1,5 +1,5 @@
 // Pede ao QA Hub (Edge Function bases-coletor-br) a checagem das bases que só respondem a acessos
-// do Brasil: SINAPI, SEDOP, ORSE e EMBASA. Das máquinas do GitHub (EUA) elas dão timeout ou 403;
+// do Brasil: SEDOP, ORSE, EMBASA e SCO-Rio. Das máquinas do GitHub (EUA) elas dão timeout ou 403;
 // a função roda em São Paulo (cabeçalho x-region: sa-east-1). Aqui só chega o resumo.
 
 import { appendFileSync } from "node:fs";

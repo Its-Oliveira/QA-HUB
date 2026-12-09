@@ -13,9 +13,10 @@ import { interpretarDersp } from "./leitores/dersp.mjs";
 import { interpretarCompesa } from "./leitores/compesa.mjs";
 import { interpretarAgesul } from "./leitores/agesul.mjs";
 import { interpretarCdhu, URL_COMBO_CDHU } from "./leitores/cdhu.mjs";
-// SINAPI, SEDOP, ORSE e EMBASA ficam fora daqui: os sites só respondem a acessos do Brasil (403 ou
-// timeout nas máquinas do GitHub). A Edge Function bases-coletor-br lê as quatro rodando em São Paulo
-// (supabase/functions/_shared/basesBrasil.ts, espelho dos leitores em ./leitores) e o workflow a chama.
+// SEDOP, ORSE, EMBASA e SCO-Rio ficam fora daqui: os sites só respondem a acessos do Brasil. A Edge
+// Function bases-coletor-br lê as quatro rodando em São Paulo (supabase/functions/_shared/basesBrasil.ts).
+// SINAPI: leitor em ./leitores/sinapi.mjs, mas sem automação: a CAIXA nega acesso (403) ao GitHub e
+// também à função em São Paulo. Fica na conferência manual.
 
 const SICRO = "https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/custos-referenciais/sistemas-de-custos/sicro/relatorios/relatorios-sicro";
 

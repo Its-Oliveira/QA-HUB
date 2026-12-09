@@ -1,4 +1,7 @@
-// Bases cujos sites só respondem a acessos do Brasil (SINAPI, SEDOP, ORSE, EMBASA, SCO-Rio). Dos servidores
+// Bases cujos sites só respondem a acessos do Brasil (SEDOP, ORSE, EMBASA, SCO-Rio).
+// SINAPI: a CAIXA respondeu à sondagem de São Paulo, mas negou (403) as duas checagens reais de
+// 09/12/2026. Saiu da rodada e voltou para "sem automação" (conferência manual). O leitor
+// (interpretarSinapi) fica aqui para quando houver outro caminho autorizado. Dos servidores
 // do GitHub (EUA) dão timeout ou 403; a Edge Function bases-coletor-br as lê rodando em São Paulo
 // (chamada com "x-region: sa-east-1"). Sondagem de 09/12/2026: as quatro respondem de sa-east-1.
 //
@@ -124,7 +127,7 @@ export function comRobots(s: Sessao): Sessao {
 // ---------------------------------------------------------------------------------------------
 // Leitores (espelho de scripts/bases/leitores/{sinapi,sedop,orse,embasa}.mjs).
 
-// SINAPI: API REST do SharePoint da CAIXA, categoria 888 ("SINAPI - Relatórios mensais").
+// SINAPI (fora da rodada, ver o topo): API REST do SharePoint da CAIXA, categoria 888.
 const ARQUIVO_SINAPI = /^SINAPI[-_](\d{4})[-_](\d{2})[-_]formato[-_]([a-z]+)(?:[-_]Retificacao(\d+))?\.zip$/i;
 
 export function urlApiSinapi(origem = "https://www.caixa.gov.br") {
@@ -273,15 +276,6 @@ export interface FonteBrasil {
 }
 
 export const FONTES_BRASIL: FonteBrasil[] = [
-  {
-    id: "sinapi",
-    nome: "SINAPI (CAIXA)",
-    url: urlApiSinapi(),
-    async ler(s) {
-      // A CAIXA responde primeiro 302 com o cookie "security" para o mesmo endereço; a sessão guarda o cookie.
-      return interpretarSinapi((await s.texto(this.url, { headers: { Accept: "application/json;odata=verbose" } })).html);
-    },
-  },
   {
     id: "sedop",
     nome: "SEDOP (SEOP-PA)",

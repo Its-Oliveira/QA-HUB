@@ -5,12 +5,12 @@ import { safeEqual } from "../_shared/auth.ts";
 import { criarSessao } from "../_shared/basesLogin.ts";
 import { FONTES_BRASIL, checarBrasil, comRobots, type Analisador } from "../_shared/basesBrasil.ts";
 
-// Checagem das bases que só respondem a acessos do Brasil (SINAPI, SEDOP, ORSE, EMBASA, SCO-Rio). Chamada
+// Checagem das bases que só respondem a acessos do Brasil (SEDOP, ORSE, EMBASA, SCO-Rio). Chamada
 // pelo workflow bases-coletor.yml no fim da rodada, com X-Webhook-Secret = BASES_WEBHOOK_SECRET e
 // "x-region: sa-east-1". Fora de São Paulo os sites dão timeout ou 403, então a função se recusa a
 // rodar em outra região em vez de registrar falha falsa. O resultado vai para
 // bases-checagem-webhook no mesmo formato do coletor.
-// Corpo: { "execucao_id": "<id da rodada>", "fonte_id"?: "sinapi" }.
+// Corpo: { "execucao_id": "<id da rodada>", "fonte_id"?: "sedop" }.
 
 const REGIAO = "sa-east-1";
 
