@@ -95,18 +95,51 @@ const Chip = ({ tom, icone: Icone, children }: { tom: Tom; icone?: LucideIcon; c
   </span>
 );
 
-const Resumo = ({ icone: Icone, tom, rotulo, valor, detalhe }: { icone: LucideIcon; tom: Tom; rotulo: string; valor: ReactNode; detalhe?: string }) => (
-  <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tons[tom].icone}`}>
-      <Icone className="h-5 w-5" />
-    </div>
-    <div className="min-w-0">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{rotulo}</p>
-      <p className="truncate text-xl font-semibold text-foreground">{valor}</p>
-      {detalhe && <p className="truncate text-xs text-muted-foreground">{detalhe}</p>}
-    </div>
-  </div>
-);
+const Resumo = ({
+  icone: Icone,
+  tom,
+  rotulo,
+  valor,
+  detalhe,
+  onClick,
+  ativo,
+}: {
+  icone: LucideIcon;
+  tom: Tom;
+  rotulo: string;
+  valor: ReactNode;
+  detalhe?: string;
+  /** Card clicável: aplica o filtro correspondente na tabela. */
+  onClick?: () => void;
+  ativo?: boolean;
+}) => {
+  const conteudo = (
+    <>
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tons[tom].icone}`}>
+        <Icone className="h-5 w-5" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs uppercase tracking-wider text-muted-foreground">{rotulo}</p>
+        <p className="truncate text-xl font-semibold text-foreground">{valor}</p>
+        {detalhe && <p className="truncate text-xs text-muted-foreground" title={detalhe}>{detalhe}</p>}
+      </div>
+    </>
+  );
+  const classe = "flex items-center gap-4 rounded-xl border bg-card p-4 text-left";
+  if (!onClick) return <div className={`${classe} border-border`}>{conteudo}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ativo}
+      className={`${classe} transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        ativo ? "border-primary/60 ring-1 ring-primary/40" : "border-border"
+      }`}
+    >
+      {conteudo}
+    </button>
+  );
+};
 
 const Bases = () => {
   const { user } = useAuth();
@@ -168,7 +201,8 @@ const Bases = () => {
   const emDia = catalogo.filter((c) => c.situacao === "em_dia").length;
   const comFalha = catalogo.filter(falhou).length;
   const atualizando = (c: LinhaCatalogo) => !!emAtualizacao(c.linha?.item ?? null, c.situacao);
-  const qtdAtualizando = catalogo.filter(atualizando).length;
+  const emAndamento = catalogo.filter(atualizando);
+  const qtdAtualizando = emAndamento.length;
   const semAutomacao = catalogo.length - monitoradas.length;
 
   const naRegiao = catalogo.filter((c) => regiao === "todas" || c.base.regiao === regiao);
@@ -474,7 +508,7 @@ const Bases = () => {
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <Resumo
           icone={Clock}
           tom={atrasada ? "destructive" : "primary"}
@@ -482,7 +516,16 @@ const Bases = () => {
           valor={relativo(ultima)}
           detalhe={automacao ? (agendaPausada ? "agendamento pausado" : `roda todo dia às ${formatarHora(automacao.agenda.hora)}`) : undefined}
         />
-        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe={qtdAtualizando ? `publicadas e não importadas · ${qtdAtualizando} sendo atualizada${qtdAtualizando > 1 ? "s" : ""}` : "publicadas e não importadas"} />
+        <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe="publicadas e não importadas" />
+        <Resumo
+          icone={Hammer}
+          tom={qtdAtualizando ? "primary" : "muted"}
+          rotulo="Sendo atualizadas"
+          valor={novas ? `${qtdAtualizando} de ${novas}` : qtdAtualizando}
+          detalhe={qtdAtualizando ? emAndamento.map((c) => c.base.nome).join(", ") : novas ? "nenhuma versão nova em andamento" : "nada para atualizar"}
+          onClick={() => setFiltro(filtro === "atualizando" ? "todas" : "atualizando")}
+          ativo={filtro === "atualizando"}
+        />
         <Resumo icone={XCircle} tom={comFalha ? "destructive" : "muted"} rotulo="Bases com falha" valor={comFalha} detalhe="na última leitura" />
         <Resumo
           icone={CheckCircle2}
