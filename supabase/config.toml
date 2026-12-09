@@ -26,5 +26,5 @@ verify_jwt = false
 [functions.bases-coletor-login]
 verify_jwt = false
 
-[functions.bases-sondagem-br]
+[functions.bases-coletor-br]
 verify_jwt = false

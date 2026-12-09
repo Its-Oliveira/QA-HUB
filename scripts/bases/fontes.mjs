@@ -7,17 +7,15 @@ import { interpretarIopes } from "./leitores/iopes.mjs";
 import { interpretarGoinfra } from "./leitores/goinfra.mjs";
 import { interpretarDerpr } from "./leitores/derpr.mjs";
 import { configCaern, interpretarCaern } from "./leitores/caern.mjs";
-import { interpretarOrse } from "./leitores/orse.mjs";
-import { interpretarPaginaEmbasa, juntarEmbasa, paginasEmbasa } from "./leitores/embasa.mjs";
 import { interpretarSeinfra, tabelaAtualSeinfra, vigenciaSeinfra } from "./leitores/seinfra.mjs";
 import { interpretarSiurb } from "./leitores/siurb.mjs";
 import { interpretarDersp } from "./leitores/dersp.mjs";
 import { interpretarCompesa } from "./leitores/compesa.mjs";
 import { interpretarAgesul } from "./leitores/agesul.mjs";
-import { interpretarSedop } from "./leitores/sedop.mjs";
 import { interpretarCdhu, URL_COMBO_CDHU } from "./leitores/cdhu.mjs";
-// SINAPI: leitor pronto em ./leitores/sinapi.mjs, mas fora da rodada: a CAIXA nega acesso (403)
-// aos servidores do GitHub. Fica para conferência manual.
+// SINAPI, SEDOP, ORSE e EMBASA ficam fora daqui: os sites só respondem a acessos do Brasil (403 ou
+// timeout nas máquinas do GitHub). A Edge Function bases-coletor-br lê as quatro rodando em São Paulo
+// (supabase/functions/_shared/basesBrasil.ts, espelho dos leitores em ./leitores) e o workflow a chama.
 
 const SICRO = "https://www.gov.br/dnit/pt-br/assuntos/planejamento-e-pesquisa/custos-referenciais/sistemas-de-custos/sicro/relatorios/relatorios-sicro";
 
@@ -93,25 +91,6 @@ export const FONTES = [
     },
   },
   {
-    id: "orse",
-    nome: "ORSE",
-    url: "https://orse.cehop.se.gov.br/",
-    async coletar(http) {
-      return interpretarOrse(await http.texto(this.url), this.url);
-    },
-  },
-  {
-    id: "embasa",
-    nome: "EMBASA",
-    url: "https://www.embasa.ba.gov.br/", // o menu "Semestres" está no cabeçalho de todas as páginas
-    async coletar(http) {
-      const paginas = paginasEmbasa(await http.texto(this.url), this.url);
-      const lidas = [];
-      for (const p of paginas) lidas.push(interpretarPaginaEmbasa(await http.texto(p.href), p.href));
-      return juntarEmbasa(lidas);
-    },
-  },
-  {
     // O servidor não envia o certificado intermediário: o workflow aponta NODE_EXTRA_CA_CERTS
     // para scripts/bases/certificados/intermediarios.pem (rodada local precisa do mesmo).
     id: "seinfra",
@@ -154,15 +133,6 @@ export const FONTES = [
     url: "https://www.agesul.ms.gov.br/informativos/boletins/",
     async coletar(http) {
       return interpretarAgesul(await http.texto(this.url), this.url);
-    },
-  },
-  {
-    id: "sedop",
-    nome: "SEDOP (SEOP-PA)",
-    // Não usar /planilha-de-custo (sem -0): cópia antiga, parada em março/2026.
-    url: "https://www.seop.pa.gov.br/planilha-de-custo-0",
-    async coletar(http) {
-      return interpretarSedop(await http.texto(this.url), this.url);
     },
   },
   {

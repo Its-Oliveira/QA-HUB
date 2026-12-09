@@ -48,7 +48,7 @@ describe("checar", () => {
   });
 
   it("mesma versão e mesma assinatura → sem_mudanca, e sempre sai", async () => {
-    const f = fonte(async () => ({ url: "https://x/", html: HOME }));
+    const f = fonte(async () => ({ url: "https://x/", html: HOME, status: 200, tipo: "text/html" }));
     const anterior = { chave: "", referencia: "2026-12", assinatura: await assinatura(["Dezembro/2026"]), publicado_em: null };
     const r = await checar(f, criarSessao(), "u", "s", [anterior]);
     expect(r.resultado.status).toBe("sem_mudanca");
@@ -62,7 +62,7 @@ describe("checar", () => {
   });
 
   it("página logada sem o quadro → falhou (nunca sem_mudanca)", async () => {
-    const r = await checar(fonte(async () => ({ url: "https://x/", html: "<p>Sessão expirada</p>" })), criarSessao(), "u", "s", []);
+    const r = await checar(fonte(async () => ({ url: "https://x/", html: "<p>Sessão expirada</p>", status: 200, tipo: "text/html" })), criarSessao(), "u", "s", []);
     expect(r.resultado).toMatchObject({ status: "falhou", tipoFalha: "leitura" });
   });
 });

@@ -4,27 +4,27 @@
 
 import { appendFileSync } from "node:fs";
 
-export async function pedirChecagemComLogin({ url, segredo, execucaoId, fetchImpl = fetch }) {
-  if (!url || !segredo) return { ok: false, motivo: "BASES_LOGIN_URL ou BASES_WEBHOOK_SECRET ausente" };
+export async function pedirChecagemComLogin({ url, segredo, execucaoId, fetchImpl = fetch, cabecalhos = {}, funcao = "bases-coletor-login" }) {
+  if (!url || !segredo) return { ok: false, motivo: "endereço da função ou BASES_WEBHOOK_SECRET ausente" };
   let r;
   try {
     r = await fetchImpl(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Webhook-Secret": segredo },
+      headers: { "Content-Type": "application/json", "X-Webhook-Secret": segredo, ...cabecalhos },
       body: JSON.stringify({ execucao_id: execucaoId }),
       signal: AbortSignal.timeout(300_000),
     });
   } catch (e) {
     return { ok: false, motivo: `sem resposta: ${e.name}` };
   }
-  if (r.status === 404) return { ok: false, motivo: "função bases-coletor-login ainda não publicada" };
-  if (!r.ok) return { ok: false, motivo: `HTTP ${r.status}` };
+  if (r.status === 404) return { ok: false, motivo: `função ${funcao} ainda não publicada` };
   const corpo = await r.json().catch(() => ({}));
-  return { ok: true, fontes: Array.isArray(corpo.fontes) ? corpo.fontes : [] };
+  if (!r.ok) return { ok: false, motivo: `HTTP ${r.status}${typeof corpo.error === "string" ? `: ${corpo.error.slice(0, 200)}` : ""}` };
+  return { ok: true, fontes: Array.isArray(corpo.fontes) ? corpo.fontes : [], ignoradas: Array.isArray(corpo.ignoradas) ? corpo.ignoradas : [] };
 }
 
-export function resumoMarkdown(fontes) {
-  if (!fontes.length) return "Nenhuma base com login ativa (cadastre em Bases de Preços → Credenciais).";
+export function resumoMarkdown(fontes, vazio = "Nenhuma base com login ativa (cadastre em Bases de Preços → Credenciais).") {
+  if (!fontes.length) return vazio;
   const icone = { mudou: "🆕 mudou", sem_mudanca: "✅ sem mudança", falhou: "❌ falhou" };
   const linhas = fontes.map((f) => `| ${f.id} | ${icone[f.status] ?? f.status} | ${f.versao ?? "—"} | ${f.motivo ?? ""} |`);
   return ["| Fonte | Status | Versão | Observação |", "| --- | --- | --- | --- |", ...linhas].join("\n");

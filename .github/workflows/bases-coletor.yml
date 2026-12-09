@@ -66,13 +66,21 @@ jobs:
           NODE_EXTRA_CA_CERTS: scripts/bases/certificados/intermediarios.pem
         run: node --no-deprecation scripts/bases/coletor.mjs --saida saida-bases --estado saida-bases/estado.json
 
-      # Bases com login (SBC): o login roda no Supabase, com a senha do Vault. Aqui só sai o resumo.
+      # Bases com login (SBC): o login roda no Supabase, com a senha cifrada no banco. Aqui só sai o resumo.
       - name: Bases com login (no QA Hub)
         if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
         env:
           BASES_LOGIN_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-coletor-login
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
         run: node scripts/bases/login.mjs
+
+      # SINAPI, SEDOP, ORSE e EMBASA só respondem a acessos do Brasil: o Supabase lê de São Paulo.
+      - name: Bases lidas do Brasil (no QA Hub)
+        if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
+        env:
+          BASES_BRASIL_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-coletor-br
+          BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+        run: node scripts/bases/brasil.mjs
 
       - name: Salvar estado
         if: always() && hashFiles('saida-bases/estado.json') != ''

@@ -12,6 +12,8 @@ export class LoginRecusadoError extends Error {}
 export class LeituraError extends Error {}
 /** Bloqueio, captcha, sessão ocupada ou erro HTTP: conferência manual, sem contornar. */
 export class AcessoError extends Error {}
+/** O site não respondeu (timeout, DNS, conexão recusada). */
+export class RedeError extends Error {}
 
 export interface Item { chave: string | null; referencia: string; rotulo: string; publicadoEm: string | null; arquivos: string[] }
 export interface Leitura { itens: Item[]; arquivosGerais: string[]; observacao?: string | null }
@@ -19,8 +21,11 @@ export interface Leitura { itens: Item[]; arquivosGerais: string[]; observacao?:
 // ---------------------------------------------------------------------------------------------
 // Cliente HTTP com cookies por host e redirecionamento manual (a sessão do site vive no cookie).
 
+export interface Pedido { method?: string; body?: string; headers?: Record<string, string>; /** devolve 4xx/5xx em vez de lançar */ aceitarErro?: boolean }
+export interface Resposta { url: string; html: string; status: number; tipo: string | null }
+
 export interface Sessao {
-  texto(url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }): Promise<{ url: string; html: string }>;
+  texto(url: string, init?: Pedido): Promise<Resposta>;
   requisicoes: number;
 }
 
@@ -42,7 +47,7 @@ export function criarSessao(fetchImpl: typeof fetch = fetch, limite = 12): Sessa
         try {
           r = await fetchImpl(atual, { method, body, headers, redirect: "manual", signal: AbortSignal.timeout(30_000) });
         } catch (e) {
-          throw new AcessoError(`sem resposta de ${host}: ${(e as Error).name}`);
+          throw new RedeError(`sem resposta de ${host}: ${(e as Error).name}`);
         }
         const setCookies = (r.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
         for (const c of setCookies) {
@@ -58,9 +63,14 @@ export function criarSessao(fetchImpl: typeof fetch = fetch, limite = 12): Sessa
           if (r.status === 303 || method === "POST") { method = "GET"; body = undefined; }
           continue;
         }
-        if (r.status === 401 || r.status === 403 || r.status === 429) throw new AcessoError(`acesso negado (HTTP ${r.status}) em ${host}`);
+        const tipo = r.headers.get("content-type");
+        if (!r.ok && init.aceitarErro) {
+          await r.body?.cancel();
+          return { url: atual, html: "", status: r.status, tipo };
+        }
+        if ([401, 403, 407, 429, 451].includes(r.status)) throw new AcessoError(`acesso negado (HTTP ${r.status}) em ${host}`);
         if (!r.ok) throw new AcessoError(`HTTP ${r.status} em ${host}`);
-        return { url: atual, html: decodificar(new Uint8Array(await r.arrayBuffer()), r.headers.get("content-type")) };
+        return { url: atual, html: decodificar(new Uint8Array(await r.arrayBuffer()), tipo), status: r.status, tipo };
       }
       throw new AcessoError("redirecionamentos demais");
     },
@@ -121,10 +131,10 @@ export interface FonteLogin {
   nome: string;
   url: string;
   /** Entra e devolve o HTML da primeira página logada. LoginRecusadoError se a senha for recusada. */
-  entrar(s: Sessao, usuario: string, senha: string): Promise<{ url: string; html: string }>;
-  ler(s: Sessao, pagina: { url: string; html: string }): Promise<Leitura>;
+  entrar(s: Sessao, usuario: string, senha: string): Promise<Resposta>;
+  ler(s: Sessao, pagina: Resposta): Promise<Leitura>;
   /** Sai pelo próprio site (a conta pode ter limite de sessões). Nunca lança. */
-  sair(s: Sessao, pagina: { url: string; html: string }): Promise<void>;
+  sair(s: Sessao, pagina: Resposta): Promise<void>;
 }
 
 // SBC (Informativo SBC): sistema Magic xpa em https://informativosbc.com.br/mgw?wlapp=SBC.
@@ -189,22 +199,30 @@ export const FONTES_LOGIN: FonteLogin[] = [
 // ---------------------------------------------------------------------------------------------
 // Checagem: mesmo formato que o coletor envia para bases-checagem-webhook.
 
+export const tipoDaFalha = (e: unknown) =>
+  e instanceof LoginRecusadoError || e instanceof AcessoError ? "acesso_negado" : e instanceof LeituraError ? "leitura" : "rede";
+
+/** Marca cada item como mudou ou não, comparando com o que está em bases_itens. */
+export async function compararItens(leitura: Leitura, anteriores: ItemAnterior[]) {
+  const antes = new Map(anteriores.map((a) => [a.chave ?? "", a]));
+  return Promise.all(leitura.itens.map(async (i) => {
+    const ass = await assinatura(i.arquivos);
+    const a = antes.get(i.chave ?? "");
+    const mudou = !a || a.referencia !== i.referencia || a.assinatura !== ass || (a.publicado_em ?? null) !== (i.publicadoEm ?? null);
+    return { chave: i.chave, referencia: i.referencia, rotulo: i.rotulo, publicadoEm: i.publicadoEm, assinatura: ass, mudou };
+  }));
+}
+
 export interface ItemAnterior { chave: string; referencia: string; assinatura: string; publicado_em: string | null }
 
 export async function checar(fonte: FonteLogin, s: Sessao, usuario: string, senha: string, anteriores: ItemAnterior[]) {
   const inicio = Date.now();
   const base = { id: fonte.id, checadoEm: new Date().toISOString() };
-  let pagina: { url: string; html: string } | null = null;
+  let pagina: Resposta | null = null;
   try {
     pagina = await fonte.entrar(s, usuario, senha);
     const leitura = await fonte.ler(s, pagina);
-    const antes = new Map(anteriores.map((a) => [a.chave ?? "", a]));
-    const itens = await Promise.all(leitura.itens.map(async (i) => {
-      const ass = await assinatura(i.arquivos);
-      const a = antes.get(i.chave ?? "");
-      const mudou = !a || a.referencia !== i.referencia || a.assinatura !== ass || (a.publicado_em ?? null) !== (i.publicadoEm ?? null);
-      return { chave: i.chave, referencia: i.referencia, rotulo: i.rotulo, publicadoEm: i.publicadoEm, assinatura: ass, mudou };
-    }));
+    const itens = await compararItens(leitura, anteriores);
     const mudaram = itens.filter((i) => i.mudou);
     return {
       resultado: {
@@ -220,7 +238,7 @@ export async function checar(fonte: FonteLogin, s: Sessao, usuario: string, senh
       resultado: {
         ...base, status: "falhou",
         motivo: recusada ? "login recusado: atualize a senha em Credenciais" : (e as Error).message.slice(0, 300),
-        tipoFalha: recusada || e instanceof AcessoError ? "acesso_negado" : e instanceof LeituraError ? "leitura" : "rede",
+        tipoFalha: tipoDaFalha(e),
         conferenciaManual: true, itens: [], duracaoMs: Date.now() - inicio,
       },
       loginOk: !!pagina, senhaRecusada: recusada,

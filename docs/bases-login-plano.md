@@ -93,3 +93,11 @@ A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá 
 3. **Termos de uso:** confirme se as contas podem ser usadas por um robô uma vez por dia. Isso vale principalmente para o SBC, que é pago e tem parceria com o OrçaFascio.
 4. **Sessão única:** se alguém do time estiver logado no SBC (ou em outra) quando o robô entrar, a pessoa é derrubada? Se sim, rodamos num horário em que ninguém usa.
 5. **A planilha:** hoje ela abre sem login para quem tiver o link e mostra as senhas. Restrinja o acesso agora e troque as senhas quando o modal estiver pronto.
+
+## Bases que só respondem do Brasil (09/12/2026)
+
+SINAPI (403), SEDOP e EMBASA (timeout) não respondem às máquinas do GitHub, que ficam nos EUA. A ORSE responde, mas é instável. A sondagem de 09/12/2026 mostrou que as quatro respondem a uma Edge Function rodando em São Paulo (`sa-east-1`), saindo por IP da AWS. Então o bloqueio é por país, não por datacenter.
+
+- `bases-coletor-br` lê as quatro, com os leitores de `_shared/basesBrasil.ts`. Eles espelham `scripts/bases/leitores/*` e dão a mesma assinatura, conferida contra as páginas reais em 09/12/2026.
+- O workflow chama a função com `x-region: sa-east-1` (`scripts/bases/brasil.mjs`). Em outra região a função responde 421 em vez de registrar falha falsa.
+- Robots.txt e a regra de uma visita por dia continuam valendo. A CAIXA pede um cookie num 302 antes de responder, e a sessão guarda esse cookie como um navegador faria.

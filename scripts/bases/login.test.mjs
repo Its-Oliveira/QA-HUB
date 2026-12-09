@@ -19,3 +19,19 @@ describe("checagem com login", () => {
     expect(resumoMarkdown([])).toMatch(/Credenciais/);
   });
 });
+
+describe("checagem das bases do Brasil", () => {
+  it("pede a região de São Paulo", async () => {
+    const { pedirChecagemBrasil } = await import("./brasil.mjs");
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ ok: true, fontes: [], ignoradas: ["sinapi"] })));
+    const r = await pedirChecagemBrasil({ url: "https://x/fn", segredo: "s", execucaoId: "7", fetchImpl });
+    expect(fetchImpl.mock.calls[0][1].headers["x-region"]).toBe("sa-east-1");
+    expect(r.ignoradas).toEqual(["sinapi"]);
+  });
+
+  it("erro da função aparece com o motivo", async () => {
+    const { pedirChecagemBrasil } = await import("./brasil.mjs");
+    const fetchImpl = async () => new Response(JSON.stringify({ error: "rodando em us-east-1" }), { status: 421 });
+    expect(await pedirChecagemBrasil({ url: "https://x/fn", segredo: "s", execucaoId: "7", fetchImpl })).toMatchObject({ ok: false, motivo: "HTTP 421: rodando em us-east-1" });
+  });
+});
