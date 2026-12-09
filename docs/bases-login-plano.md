@@ -96,7 +96,7 @@ A SETOP aparece no modal desabilitada, com o aviso "Login com captcha: não dá 
 
 ## Bases que só respondem do Brasil (09/12/2026)
 
-SINAPI (403), SEDOP e EMBASA (timeout) não respondem às máquinas do GitHub, que ficam nos EUA. A ORSE responde, mas é instável. A sondagem de 09/12/2026 mostrou que as quatro respondem a uma Edge Function rodando em São Paulo (`sa-east-1`), saindo por IP da AWS. Então o bloqueio é por país, não por datacenter.
+SINAPI (403), SEDOP, EMBASA e SCO-Rio (timeout ou conexão recusada) não respondem às máquinas do GitHub, que ficam nos EUA. A ORSE responde, mas é instável. A sondagem de 09/12/2026 mostrou que as quatro respondem a uma Edge Function rodando em São Paulo (`sa-east-1`), saindo por IP da AWS. Então o bloqueio é por país, não por datacenter.
 
 - `bases-coletor-br` lê as quatro, com os leitores de `_shared/basesBrasil.ts`. Eles espelham `scripts/bases/leitores/*` e dão a mesma assinatura, conferida contra as páginas reais em 09/12/2026.
 - O workflow chama a função com `x-region: sa-east-1` (`scripts/bases/brasil.mjs`). Em outra região a função responde 421 em vez de registrar falha falsa.

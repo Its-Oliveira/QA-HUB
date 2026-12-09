@@ -74,7 +74,7 @@ jobs:
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
         run: node scripts/bases/login.mjs
 
-      # SINAPI, SEDOP, ORSE e EMBASA só respondem a acessos do Brasil: o Supabase lê de São Paulo.
+      # SINAPI, SEDOP, ORSE, EMBASA e SCO-Rio só respondem a acessos do Brasil: o Supabase lê de São Paulo.
       - name: Bases lidas do Brasil (no QA Hub)
         if: github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true'
         env:

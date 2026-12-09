@@ -1,4 +1,4 @@
-// Bases cujos sites só respondem a acessos do Brasil (SINAPI, SEDOP, ORSE, EMBASA). Dos servidores
+// Bases cujos sites só respondem a acessos do Brasil (SINAPI, SEDOP, ORSE, EMBASA, SCO-Rio). Dos servidores
 // do GitHub (EUA) dão timeout ou 403; a Edge Function bases-coletor-br as lê rodando em São Paulo
 // (chamada com "x-region: sa-east-1"). Sondagem de 09/12/2026: as quatro respondem de sa-east-1.
 //
@@ -245,6 +245,23 @@ export function juntarEmbasa(paginas: ReturnType<typeof interpretarPaginaEmbasa>
   };
 }
 
+// SCO-Rio (Prefeitura do Rio): a pesquisa de serviços tem o seletor "Mês/Ano de Referência"
+// (select fgv_ref) com as referências publicadas, valor AAAAMM. A versão é a maior; a página não
+// informa data de publicação. Só existe aqui (não há leitor no coletor do GitHub).
+export function interpretarSco(doc: Doc): Leitura {
+  const refs = todos(doc, "select[name='fgv_ref'] option")
+    .map((o) => (o.getAttribute("value") ?? "").trim())
+    .map((v) => v.match(/^(\d{4})(\d{2})$/))
+    .filter((m): m is RegExpMatchArray => !!m && Number(m[2]) >= 1 && Number(m[2]) <= 12)
+    .map((m) => ({ ano: Number(m[1]), mes: Number(m[2]), valor: m[0] }));
+  if (!refs.length) throw new LeituraError("seletor 'Mês/Ano de Referência' (fgv_ref) sem referências AAAAMM");
+  const atual = refs.reduce((a, b) => (b.ano * 100 + b.mes > a.ano * 100 + a.mes ? b : a));
+  return {
+    itens: [{ chave: null, referencia: referencia(atual.ano, atual.mes), rotulo: `${NOMES_MES[atual.mes - 1]}/${atual.ano}`, publicadoEm: null, arquivos: [atual.valor] }],
+    arquivosGerais: refs.map((r) => r.valor),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Fontes e checagem.
 
@@ -294,6 +311,14 @@ export const FONTES_BRASIL: FonteBrasil[] = [
         lidas.push(interpretarPaginaEmbasa(analisar(p.html), p.url));
       }
       return juntarEmbasa(lidas);
+    },
+  },
+  {
+    id: "sco-rio",
+    nome: "SCO-Rio",
+    url: "https://www2.rio.rj.gov.br/sco/PesqServSCO.cfm",
+    async ler(s, analisar) {
+      return interpretarSco(analisar((await s.texto(this.url)).html));
     },
   },
 ];

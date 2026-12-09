@@ -9,6 +9,7 @@ import {
   interpretarOrse,
   interpretarPaginaEmbasa,
   interpretarSedop,
+  interpretarSco,
   interpretarSinapi,
   juntarEmbasa,
   paginasEmbasa,
@@ -61,6 +62,21 @@ describe("leitores das bases do Brasil", () => {
     const p1 = interpretarPaginaEmbasa(analisar(`<body>TABELA – EMBASA (DATA BASE – JUNHO 2026) <a href="/documents/a-R2.pdf">A</a></body>`), "https://x/2026-1");
     const p2 = interpretarPaginaEmbasa(analisar(`<body>DATA BASE – DEZEMBRO DE 2025 <a href="/documents/b.pdf">B</a></body>`), "https://x/2026");
     expect(juntarEmbasa([p1, p2]).itens[0]).toMatchObject({ referencia: "2026-06", rotulo: "Junho/2026", arquivos: ["A|/documents/a-R2.pdf"] });
+  });
+});
+
+describe("SCO-Rio", () => {
+  it("maior referência do seletor fgv_ref", () => {
+    const html = `<form><select name="fgv_ref"><option value="202610" selected>10/2026</option>
+      <option value="202609">09/2026</option><option value="202512">12/2025</option></select>
+      <select name="categoria"><option value="202701">x</option></select></form>`;
+    const l = interpretarSco(analisar(html));
+    expect(l.itens[0]).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026", publicadoEm: null, arquivos: ["202610"] });
+    expect(l.arquivosGerais).toEqual(["202610", "202609", "202512"]);
+  });
+
+  it("página sem o seletor é falha de leitura", () => {
+    expect(() => interpretarSco(analisar("<p>Serviço indisponível</p>"))).toThrow(/fgv_ref/);
   });
 });
 

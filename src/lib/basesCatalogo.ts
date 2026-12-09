@@ -34,7 +34,7 @@ export const CATALOGO: BaseCatalogo[] = [
   { regiao: "Sudeste", nome: "FDE", local: "São Paulo - SP", versaoOrcafascio: "2026-01" },
   { regiao: "Sudeste", nome: "DERSP", local: "São Paulo - SP", versaoOrcafascio: "2026-01", fonte: { id: "dersp" } },
   { regiao: "Sudeste", nome: "EMOP", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2026-03" },
-  { regiao: "Sudeste", nome: "SCO", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2025-11" },
+  { regiao: "Sudeste", nome: "SCO", local: "Rio de Janeiro - RJ", versaoOrcafascio: "2025-11", fonte: { id: "sco-rio" } },
 
   { regiao: "Nordeste", nome: "ORSE", local: "Sergipe - SE", versaoOrcafascio: "2025-12", fonte: { id: "orse" } },
   { regiao: "Nordeste", nome: "SEINFRA", local: "Ceará - CE", versaoOrcafascio: "028", fonte: { id: "seinfra" }, versaoPorTabela: true },
