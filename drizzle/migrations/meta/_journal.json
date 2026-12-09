@@ -50,6 +50,13 @@
       "when": 1796761562115,
       "tag": "0006_bases_itens_em_atualizacao",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796842899469,
+      "tag": "0007_bases_fontes_sinapi",
+      "breakpoints": true
     }
   ]
 }
