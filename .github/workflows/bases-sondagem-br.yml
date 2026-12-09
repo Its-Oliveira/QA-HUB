@@ -1,0 +1,33 @@
+name: Bases de preços - sondagem em São Paulo
+
+# Teste manual: SEDOP, ORSE e EMBASA dão timeout nas máquinas do GitHub (EUA). Este workflow chama
+# a Edge Function bases-sondagem-br duas vezes: forçando a região sa-east-1 (São Paulo) e sem
+# forçar (região padrão), e mostra só status e tempo de cada site. Nada de conteúdo de página.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sondar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar a função em São Paulo e na região padrão
+        env:
+          URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-sondagem-br
+          BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+        run: |
+          for regiao in sa-east-1 padrao; do
+            extra=()
+            [ "$regiao" != padrao ] && extra=(-H "x-region: $regiao")
+            echo "## Região pedida: $regiao" | tee -a "$GITHUB_STEP_SUMMARY"
+            curl -sS -m 90 -X POST "$URL" \
+              -H "Content-Type: application/json" \
+              -H "X-Webhook-Secret: $BASES_WEBHOOK_SECRET" \
+              "${extra[@]}" -d '{}' \
+              -D cabecalhos.txt -o resposta.json -w "HTTP %{http_code}\n" || true
+            echo "Região que atendeu: $(grep -i '^x-sb-edge-region' cabecalhos.txt | cut -d' ' -f2 | tr -d '\r')" | tee -a "$GITHUB_STEP_SUMMARY"
+            (echo '```json'; jq . resposta.json 2>/dev/null || head -c 500 resposta.json; echo; echo '```') | tee -a "$GITHUB_STEP_SUMMARY"
+          done
