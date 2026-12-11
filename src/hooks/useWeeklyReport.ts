@@ -33,7 +33,8 @@ function mapStatus(raw: string): WeeklyStatus | string {
   return raw;
 }
 
-function isBimCard(summary: string, labels: string[], components: string[]): boolean {
+export function isBimCard(summary: string, labels: string[], components: string[]): boolean {
+  if (/^of\s+(eletrico|hidraulico)\b/.test(norm(summary))) return true;
   const haystack = [summary, ...labels, ...components].join(" ").toLowerCase();
   return /\b(bim|or[çc]a\s*bim|or[çc]abim)\b/.test(haystack);
 }
