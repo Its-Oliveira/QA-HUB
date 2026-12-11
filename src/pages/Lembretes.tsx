@@ -144,7 +144,7 @@ const Lembretes = () => {
                   </div>
                 </div>
                 {r.description && (
-                  <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{r.description}</p>
+                  <p className="text-xs text-muted-foreground mb-3 whitespace-pre-wrap break-words">{r.description}</p>
                 )}
                 {/* Metadata pills */}
                 <div className="flex items-center gap-2 flex-wrap">
@@ -208,11 +208,12 @@ const Lembretes = () => {
               placeholder="Título"
               className="w-full bg-secondary border border-[#2a2d38] rounded-lg px-3 py-2.5 text-base lg:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
-            <input
+            <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Descrição"
-              className="w-full bg-secondary border border-[#2a2d38] rounded-lg px-3 py-2.5 text-base lg:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              rows={5}
+              className="w-full min-h-[120px] resize-y bg-secondary border border-[#2a2d38] rounded-lg px-3 py-2.5 text-base lg:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <select
