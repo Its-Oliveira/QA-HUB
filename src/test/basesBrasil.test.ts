@@ -71,18 +71,34 @@ describe("leitores das bases do Brasil", () => {
   });
 });
 
-describe("SCO-Rio", () => {
-  it("maior referência do seletor fgv_ref", () => {
-    const html = `<form><select name="fgv_ref"><option value="202610" selected>10/2026</option>
-      <option value="202609">09/2026</option><option value="202512">12/2025</option></select>
-      <select name="categoria"><option value="202701">x</option></select></form>`;
-    const l = interpretarSco(analisar(html));
-    expect(l.itens[0]).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026", publicadoEm: null, arquivos: ["202610"] });
-    expect(l.arquivosGerais).toEqual(["202610", "202609", "202512"]);
+describe("SCO-Rio (Controladoria)", () => {
+  const base = "https://controladoria.prefeitura.rio/tabelas-do-sistema-de-custos-para-obras-e-servicos-de-engenharia-sco-rio/";
+  const zip = (pasta: string, nome: string) => `<p><a href="https://controladoria.prefeitura.rio/wp-content/uploads/sites/29/${pasta}/${nome}.zip">${nome}</a></p>`;
+  const pagina = `<div class="entry-content">
+    <p>Acesse aqui: <a href="https://infraestrutura.prefeitura.rio/sistema-de-custo-de-obra/">site</a></p>
+    <p><a href="https://controladoria.prefeitura.rio/wp-content/uploads/sites/29/2022/04/Decreto.pdf">Decreto</a></p>
+    <p>&#8212;&#8212;</p>
+    <p><strong>• Mês de Referência: novembro/2026</strong></p>
+    <p>(em breve)</p>
+    <p><strong>• Mês de Referência: outubro/2026</strong></p>
+    <p><em><strong>Desonerado</strong></em></p>
+    ${zip("2026/11", "COMPOSICOES-D-PDF")}${zip("2026/11", "COMPOSICOES-D-EXCEL")}
+    <p><em><strong>Com encargos</strong></em></p>
+    ${zip("2026/11", "COMPOSICOES-O-PDF")}${zip("2026/11", "COMPOSICOES-O-EXCEL")}
+    <p><strong>• Mês de Referência: setembro/2026</strong></p>
+    ${zip("2026/10", "COMPOSICOES-D-PDF")}
+  </div>`;
+
+  it("maior mês com arquivos; publicação pela pasta de upload", () => {
+    const l = interpretarSco(analisar(pagina), base);
+    expect(l.itens[0]).toMatchObject({ referencia: "2026-10", rotulo: "Outubro/2026", publicadoEm: "2026-11" });
+    expect(l.itens[0].arquivos).toHaveLength(4);
+    expect(l.itens[0].arquivos.every((a) => a.includes("/2026/11/"))).toBe(true);
+    expect(l.arquivosGerais).toHaveLength(5); // o decreto, antes do primeiro bloco, fica de fora
   });
 
-  it("página sem o seletor é falha de leitura", () => {
-    expect(() => interpretarSco(analisar("<p>Serviço indisponível</p>"))).toThrow(/fgv_ref/);
+  it("página sem blocos de referência é falha de leitura", () => {
+    expect(() => interpretarSco(analisar("<div class='entry-content'><p>Em manutenção</p></div>"), base)).toThrow(/Mês de Referência/);
   });
 });
 

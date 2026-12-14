@@ -248,20 +248,44 @@ export function juntarEmbasa(paginas: ReturnType<typeof interpretarPaginaEmbasa>
   };
 }
 
-// SCO-Rio (Prefeitura do Rio): a pesquisa de serviços tem o seletor "Mês/Ano de Referência"
-// (select fgv_ref) com as referências publicadas, valor AAAAMM. A versão é a maior; a página não
-// informa data de publicação. Só existe aqui (não há leitor no coletor do GitHub).
-export function interpretarSco(doc: Doc): Leitura {
-  const refs = todos(doc, "select[name='fgv_ref'] option")
-    .map((o) => (o.getAttribute("value") ?? "").trim())
-    .map((v) => v.match(/^(\d{4})(\d{2})$/))
-    .filter((m): m is RegExpMatchArray => !!m && Number(m[2]) >= 1 && Number(m[2]) <= 12)
-    .map((m) => ({ ano: Number(m[1]), mes: Number(m[2]), valor: m[0] }));
-  if (!refs.length) throw new LeituraError("seletor 'Mês/Ano de Referência' (fgv_ref) sem referências AAAAMM");
-  const atual = refs.reduce((a, b) => (b.ano * 100 + b.mes > a.ano * 100 + a.mes ? b : a));
+// SCO-Rio: a referência que interessa é a da página de tabelas da Controladoria Geral do Município,
+// porque só quando os arquivos saem ali dá para gerar os relatórios sintético e analítico e
+// importar no OrçaFascio. A pesquisa de serviços (www2.rio.rj.gov.br/sco) às vezes mostra o mês
+// seguinte antes, e por isso não é usada.
+// A página tem blocos "• Mês de Referência: outubro/2026" seguidos dos ZIPs das Composições D e O
+// (PDF e Excel). A versão é o maior mês que tem arquivos; a pasta de upload dos arquivos
+// (wp-content/uploads/sites/29/AAAA/MM/) dá o mês da publicação.
+const REFERENCIA_SCO = /M[eê]s\s+de\s+Refer[eê]ncia\s*:\s*([A-Za-zçÇ]+)\s*(?:\/|de)\s*(\d{4})/i;
+
+export function interpretarSco(doc: Doc, url: string): Leitura {
+  const corpo = doc.querySelector(".entry-content, article, main") ?? doc.body;
+  if (!corpo) throw new LeituraError("página da Controladoria sem corpo");
+  const versoes: { ano: number; mes: number; links: string[] }[] = [];
+  let atual: (typeof versoes)[number] | null = null;
+  for (const p of todos(corpo, "p, li")) {
+    const m = texto(p).match(REFERENCIA_SCO);
+    const mes = m ? mesDoNome(m[1]) : null;
+    if (m && mes) {
+      const ano = Number(m[2]);
+      atual = versoes.find((v) => v.ano === ano && v.mes === mes) ?? null;
+      if (!atual) versoes.push((atual = { ano, mes, links: [] }));
+      continue;
+    }
+    if (atual) atual.links.push(...todos(p, "a[href]").map((a) => hrefAbsoluto(a, url)).filter((h) => /\/wp-content\/uploads\//i.test(h)));
+  }
+  const comArquivos = versoes.filter((v) => v.links.length);
+  if (!comArquivos.length) throw new LeituraError("nenhum bloco 'Mês de Referência: mês/AAAA' com arquivos na página da Controladoria");
+  const maior = comArquivos.reduce((a, b) => (b.ano * 100 + b.mes > a.ano * 100 + a.mes ? b : a));
+  const pastas = maior.links.map((h) => h.match(/\/uploads\/(?:sites\/\d+\/)?(\d{4})\/(\d{2})\//)).filter(Boolean).map((m) => `${m![1]}-${m![2]}`).sort();
   return {
-    itens: [{ chave: null, referencia: referencia(atual.ano, atual.mes), rotulo: `${NOMES_MES[atual.mes - 1]}/${atual.ano}`, publicadoEm: null, arquivos: [atual.valor] }],
-    arquivosGerais: refs.map((r) => r.valor),
+    itens: [{
+      chave: null,
+      referencia: referencia(maior.ano, maior.mes),
+      rotulo: `${NOMES_MES[maior.mes - 1]}/${maior.ano}`,
+      publicadoEm: pastas[0] ?? null,
+      arquivos: maior.links,
+    }],
+    arquivosGerais: comArquivos.flatMap((v) => v.links),
   };
 }
 
@@ -310,9 +334,11 @@ export const FONTES_BRASIL: FonteBrasil[] = [
   {
     id: "sco-rio",
     nome: "SCO-Rio",
-    url: "https://www2.rio.rj.gov.br/sco/PesqServSCO.cfm",
+    // Tabelas publicadas pela Controladoria (é quando dá para importar no OrçaFascio).
+    url: "https://controladoria.prefeitura.rio/tabelas-do-sistema-de-custos-para-obras-e-servicos-de-engenharia-sco-rio/",
     async ler(s, analisar) {
-      return interpretarSco(analisar((await s.texto(this.url)).html));
+      const r = await s.texto(this.url);
+      return interpretarSco(analisar(r.html), r.url);
     },
   },
 ];
