@@ -40,7 +40,7 @@ import {
 } from "@/lib/bases";
 import { REGIOES, montarCatalogo, type LinhaCatalogo, type Regiao } from "@/lib/basesCatalogo";
 import { AcoesAutomacao, useEstadoAutomacao } from "@/components/bases/AutomacaoBases";
-import { formatarHora } from "@/lib/basesAutomacao";
+import { formatarHoras, horasDaAgenda } from "@/lib/basesAutomacao";
 
 const WORKFLOW_URL = "https://github.com/Its-Oliveira/QA-HUB/actions/workflows/bases-coletor.yml";
 
@@ -483,7 +483,7 @@ const Bases = () => {
               ? "Checagem automática diária."
               : agendaPausada
                 ? "Checagem automática pausada: rode pelo botão."
-                : `Checagem automática diária às ${formatarHora(automacao.agenda.hora)}.`}{" "}
+                : `Checagem automática diária às ${formatarHoras(horasDaAgenda(automacao.agenda))}.`}{" "}
             A automação só detecta; conferir e importar a base continuam manuais.
           </p>
         </div>
@@ -514,7 +514,7 @@ const Bases = () => {
           tom={atrasada ? "destructive" : "primary"}
           rotulo="Última checagem"
           valor={relativo(ultima)}
-          detalhe={automacao ? (agendaPausada ? "agendamento pausado" : `roda todo dia às ${formatarHora(automacao.agenda.hora)}`) : undefined}
+          detalhe={automacao ? (agendaPausada ? "agendamento pausado" : `roda todo dia às ${formatarHoras(horasDaAgenda(automacao.agenda))}`) : undefined}
         />
         <Resumo icone={Sparkles} tom={novas ? "warning" : "muted"} rotulo="Versões novas" valor={novas} detalhe="publicadas e não importadas" />
         <Resumo

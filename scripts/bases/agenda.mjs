@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Decide se a rodada agendada da checagem de bases deve rodar agora.
-// O workflow é acionado de hora em hora; o horário escolhido na tela do QA Hub fica no banco
-// e é lido pela Edge Function bases-agenda. Roda no máximo uma vez por dia, na primeira
-// hora cheia a partir do horário escolhido (o GitHub atrasa agendamentos em horários de pico).
+// O workflow é acionado de hora em hora; os horários escolhidos na tela do QA Hub (até 4 por dia)
+// ficam no banco e são lidos pela Edge Function bases-agenda. Cada horário roda no máximo uma vez
+// por dia, na primeira hora cheia a partir dele (o GitHub atrasa agendamentos em horários de pico).
 // Sem dependências: roda antes do npm install, para a hora que não roda terminar em segundos.
 //
 // Saída: escreve rodar=true|false em $GITHUB_OUTPUT.
@@ -12,6 +12,16 @@ import { appendFileSync } from "node:fs";
 /** Brasil sem horário de verão desde 2019: Brasília é sempre UTC-3. */
 const FUSO_BRASILIA_MS = -3 * 3_600_000;
 export const HORA_PADRAO = 8;
+export const MAX_HORARIOS = 4;
+
+/** Lista de horários válida: inteiros 0-23, sem repetição, em ordem. Vazia se inválida. */
+export function normalizarHoras(horas) {
+  if (!Array.isArray(horas)) return [];
+  const validas = [...new Set(horas)].filter((h) => Number.isInteger(h) && h >= 0 && h <= 23).sort((a, b) => a - b);
+  return validas.length === horas.length && validas.length <= MAX_HORARIOS ? validas : [];
+}
+
+const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 
 /** Hora de Brasília (0-23) e o instante em que o dia de Brasília começou, em UTC. */
 export function horaBrasilia(agora) {
@@ -21,18 +31,21 @@ export function horaBrasilia(agora) {
 }
 
 /**
- * Roda se já passou do horário escolhido hoje e nenhuma checagem aconteceu desde esse horário.
- * Uma checagem manual depois do horário conta como a do dia.
+ * Roda se já passou de algum horário escolhido hoje e nenhuma checagem aconteceu desde o mais
+ * recente deles. Uma checagem manual depois desse horário conta como a dele.
  */
-export function deveRodar({ agora, hora, ativa, ultimaChecagemEm }) {
+export function deveRodar({ agora, horas, ativa, ultimaChecagemEm }) {
   if (!ativa) return { rodar: false, motivo: "agendamento pausado no QA Hub" };
   const { hora: agoraHora, inicioDoDia } = horaBrasilia(agora);
-  if (agoraHora < hora) return { rodar: false, motivo: `ainda não são ${String(hora).padStart(2, "0")}:00 em Brasília` };
+  const passados = horas.filter((h) => h <= agoraHora);
+  if (!passados.length) return { rodar: false, motivo: `ainda não são ${hh(horas[0])} em Brasília` };
+  const hora = Math.max(...passados);
   const marco = inicioDoDia + hora * 3_600_000;
   if (ultimaChecagemEm && new Date(ultimaChecagemEm).getTime() >= marco) {
-    return { rodar: false, motivo: "a checagem de hoje já rodou" };
+    const proximo = horas.find((h) => h > agoraHora);
+    return { rodar: false, motivo: `a checagem das ${hh(hora)} já rodou${proximo !== undefined ? `; próxima às ${hh(proximo)}` : ""}` };
   }
-  return { rodar: true, motivo: `horário agendado: ${String(hora).padStart(2, "0")}:00` };
+  return { rodar: true, motivo: `horário agendado: ${hh(hora)}` };
 }
 
 async function lerAgenda() {
@@ -42,8 +55,10 @@ async function lerAgenda() {
   const resp = await fetch(url, { headers: { "X-Webhook-Secret": segredo }, signal: AbortSignal.timeout(20_000) });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const json = await resp.json();
-  if (!Number.isInteger(json.hora) || json.hora < 0 || json.hora > 23) throw new Error("hora inválida na resposta");
-  return { hora: json.hora, ativa: json.ativa !== false, ultimaChecagemEm: json.ultima_checagem_em ?? null };
+  // `horas` (vários horários); a função antiga só devolvia `hora`.
+  const horas = normalizarHoras(Array.isArray(json.horas) && json.horas.length ? json.horas : [json.hora]);
+  if (!horas.length) throw new Error("horários inválidos na resposta");
+  return { horas, ativa: json.ativa !== false, ultimaChecagemEm: json.ultima_checagem_em ?? null };
 }
 
 async function main() {

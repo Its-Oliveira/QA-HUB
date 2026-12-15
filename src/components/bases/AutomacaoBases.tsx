@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ExternalLink, Loader2, Play } from "lucide-react";
+import { CalendarClock, ExternalLink, Loader2, Play, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,8 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { BotaoCredenciais } from "@/components/bases/CredenciaisBases";
 import {
+  MAX_HORARIOS,
   execucaoAtiva,
   formatarHora,
+  formatarHoras,
+  horasDaAgenda,
   lerEstadoAutomacao,
   rodarAutomacao,
   salvarAgenda,
@@ -100,27 +103,39 @@ export function AcoesAutomacao() {
 
 function ModalAgenda({ aberto, onFechar, estado }: { aberto: boolean; onFechar: () => void; estado: EstadoAutomacao }) {
   const queryClient = useQueryClient();
-  const [hora, setHora] = useState(estado.agenda.hora);
+  const salvas = horasDaAgenda(estado.agenda);
+  const [horas, setHoras] = useState<number[]>(salvas);
   const [ativa, setAtiva] = useState(estado.agenda.ativa);
+  const chaveSalvas = salvas.join(",");
 
   useEffect(() => {
     if (aberto) {
-      setHora(estado.agenda.hora);
+      setHoras(chaveSalvas.split(",").map(Number));
       setAtiva(estado.agenda.ativa);
     }
-  }, [aberto, estado.agenda.hora, estado.agenda.ativa]);
+  }, [aberto, chaveSalvas, estado.agenda.ativa]);
 
   const salvar = useMutation({
-    mutationFn: () => salvarAgenda(hora, ativa),
+    mutationFn: () => salvarAgenda(horas, ativa),
     onSuccess: ({ agenda }) => {
       queryClient.setQueryData<EstadoAutomacao>(CHAVE, (e) => (e ? { ...e, agenda } : e));
-      toast.success(agenda.ativa ? `Checagem diária agendada para ${formatarHora(agenda.hora)}.` : "Checagem diária pausada.");
+      toast.success(agenda.ativa ? `Checagem agendada para ${formatarHoras(horasDaAgenda(agenda))}.` : "Checagem diária pausada.");
       onFechar();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const mudou = hora !== estado.agenda.hora || ativa !== estado.agenda.ativa;
+  const ordenadas = [...horas].sort((a, b) => a - b);
+  const mudou = ordenadas.join(",") !== chaveSalvas || ativa !== estado.agenda.ativa;
+  const trocar = (i: number, h: number) => setHoras((atual) => atual.map((x, j) => (j === i ? h : x)));
+  const remover = (i: number) => setHoras((atual) => atual.filter((_, j) => j !== i));
+  // Novo horário: o primeiro livre 6 h depois do último (ou o primeiro livre do dia).
+  const adicionar = () =>
+    setHoras((atual) => {
+      const ultimo = Math.max(...atual);
+      const livre = Array.from({ length: 24 }, (_, k) => (ultimo + 6 + k) % 24).find((h) => !atual.includes(h));
+      return livre === undefined ? atual : [...atual, livre];
+    });
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && onFechar()}>
@@ -129,35 +144,59 @@ function ModalAgenda({ aberto, onFechar, estado }: { aberto: boolean; onFechar: 
           <DialogTitle className="flex items-center gap-2">
             <CalendarClock className="h-5 w-5 text-primary" /> Agendamento da checagem
           </DialogTitle>
-          <DialogDescription>Escolha o horário da checagem automática diária das bases.</DialogDescription>
+          <DialogDescription>Escolha em que horários a checagem automática das bases roda todo dia.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5 py-2">
           <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-secondary/40 p-3">
             <div>
               <Label htmlFor="agenda-ativa" className="text-sm font-medium">Checagem diária</Label>
-              <p className="text-xs text-muted-foreground">{ativa ? "Roda todo dia no horário abaixo." : "Pausada: só roda pelo botão."}</p>
+              <p className="text-xs text-muted-foreground">
+                {ativa ? `Roda todo dia às ${formatarHoras(horas)}.` : "Pausada: só roda pelo botão."}
+              </p>
             </div>
             <Switch id="agenda-ativa" checked={ativa} onCheckedChange={setAtiva} />
           </div>
 
           <div className="space-y-2">
-            <Label>Horário (Brasília)</Label>
-            <Select value={String(hora)} onValueChange={(v) => setHora(Number(v))} disabled={!ativa}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="max-h-64">
-                {Array.from({ length: 24 }, (_, h) => (
-                  <SelectItem key={h} value={String(h)}>
-                    {formatarHora(h)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Horários (Brasília)</Label>
+            <ul className="space-y-2">
+              {horas.map((h, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <Select value={String(h)} onValueChange={(v) => trocar(i, Number(v))} disabled={!ativa}>
+                    <SelectTrigger className="w-32" aria-label={`Horário ${i + 1}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {Array.from({ length: 24 }, (_, x) => (
+                        <SelectItem key={x} value={String(x)} disabled={x !== h && horas.includes(x)}>
+                          {formatarHora(x)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {horas.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => remover(i)}
+                      disabled={!ativa}
+                      aria-label={`Remover o horário ${formatarHora(h)}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {horas.length < MAX_HORARIOS && (
+              <Button variant="outline" size="sm" onClick={adicionar} disabled={!ativa}>
+                <Plus className="h-4 w-4" /> Adicionar horário
+              </Button>
+            )}
             <p className="text-xs text-muted-foreground">
-              O GitHub começa a rodada alguns minutos depois da hora cheia e, em horários de pico, pode atrasar mais. Se você
-              rodar pelo botão depois desse horário, essa conta como a checagem do dia.
+              Até {MAX_HORARIOS} horários por dia. O GitHub começa a rodada alguns minutos depois da hora cheia e, em horários de
+              pico, pode atrasar mais. Se você rodar pelo botão depois de um horário, essa conta como a checagem daquele horário.
             </p>
           </div>
         </div>

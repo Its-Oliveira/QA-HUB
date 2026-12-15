@@ -32,6 +32,22 @@ async function gh(path: string, init: RequestInit = {}) {
   if (!res.ok) { console.error(`GitHub ${res.status}: ${(await res.text()).slice(0, 300)}`); throw new GhError(res.status); }
   return res.status === 204 ? null : res.json();
 }
+const MAX_HORARIOS = 4;
+
+/** Horários válidos (0-23, sem repetição, até 4), em ordem; null se a lista for inválida. */
+function lerHoras(v: unknown): number[] | null {
+  if (!Array.isArray(v) || !v.length || v.length > MAX_HORARIOS) return null;
+  if (!v.every((h) => Number.isInteger(h) && h >= 0 && h <= 23)) return null;
+  const horas = [...new Set(v as number[])].sort((a, b) => a - b);
+  return horas.length === v.length ? horas : null;
+}
+
+/** Agenda no formato da tela; `horas` cai para [hora] enquanto a coluna nova não existir. */
+function agendaDaLinha(l: Record<string, unknown> | null) {
+  const horas = Array.isArray(l?.horas) && (l!.horas as number[]).length ? (l!.horas as number[]) : [Number(l?.hora ?? 8)];
+  return { hora: horas[0], horas, ativa: l?.ativa !== false, atualizado_em: (l?.atualizado_em as string) ?? null };
+}
+
 async function ultimaExecucao() {
   const d = await gh("/runs?event=workflow_dispatch&per_page=1");
   const r = d?.workflow_runs?.[0];
@@ -55,9 +71,9 @@ Deno.serve(async (req) => {
   try {
     switch (body?.action) {
       case "estado": {
-        const { data: agenda, error } = await db.from("bases_agenda").select("hora, ativa, atualizado_em").eq("id", 1).maybeSingle();
+        const { data, error } = await db.from("bases_agenda").select("*").eq("id", 1).maybeSingle();
         if (error) throw error;
-        return json({ agenda, execucao: await ultimaExecucao() });
+        return json({ agenda: agendaDaLinha(data), execucao: await ultimaExecucao() });
       }
       case "rodar": {
         const ult = await ultimaExecucao();
@@ -66,14 +82,15 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       case "salvar_agenda": {
-        const { hora, ativa } = body;
-        if (!Number.isInteger(hora) || hora < 0 || hora > 23 || typeof ativa !== "boolean")
-          return json({ error: "Horário inválido." }, 400);
-        const { data: agenda, error } = await db.from("bases_agenda")
-          .update({ hora, ativa, atualizado_em: new Date().toISOString(), atualizado_por: u.user.id })
-          .eq("id", 1).select("hora, ativa, atualizado_em").single();
+        // `horas` (até 4); aceita ainda `hora` sozinha, do front antigo.
+        const horas = lerHoras(body.horas ?? (body.hora !== undefined ? [body.hora] : null));
+        const { ativa } = body;
+        if (!horas || typeof ativa !== "boolean") return json({ error: `Escolha de 1 a ${MAX_HORARIOS} horários diferentes.` }, 400);
+        const { data, error } = await db.from("bases_agenda")
+          .update({ hora: horas[0], horas, ativa, atualizado_em: new Date().toISOString(), atualizado_por: u.user.id })
+          .eq("id", 1).select("*").single();
         if (error) throw error;
-        return json({ agenda });
+        return json({ agenda: agendaDaLinha(data) });
       }
       default:
         return json({ error: "Ação inválida." }, 400);
