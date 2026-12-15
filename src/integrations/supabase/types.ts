@@ -104,6 +104,7 @@ export type Database = {
           atualizado_em: string | null
           atualizado_por: string | null
           hora: number
+          horas: number[] | null
           id: number
         }
         ComputedFields: never
@@ -112,6 +113,7 @@ export type Database = {
           atualizado_em?: string | null
           atualizado_por?: string | null
           hora?: number
+          horas?: number[] | null
           id?: number
         }
         Update: {
@@ -119,6 +121,7 @@ export type Database = {
           atualizado_em?: string | null
           atualizado_por?: string | null
           hora?: number
+          horas?: number[] | null
           id?: number
         }
         Relationships: []

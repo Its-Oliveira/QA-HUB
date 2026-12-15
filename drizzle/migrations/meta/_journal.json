@@ -71,6 +71,13 @@
       "when": 1797254969283,
       "tag": "0009_restrict_policies_to_team",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797338592910,
+      "tag": "0010_bases_agenda_varios_horarios",
+      "breakpoints": true
     }
   ]
 }
