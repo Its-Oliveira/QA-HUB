@@ -80,6 +80,6 @@ A configuração fica numa tabela `bases_notificacao_config`, com RLS. O endere�
 4. **Destinatários do e-mail:** quem recebe. Pode ser uma lista de distribuição. Você configura no fluxo, não precisa me mandar.
 5. **Colar o endereço do fluxo** no formulário de secret do Lovable (`BASES_NOTIFICACAO_URL`). **Não me mande esse endereço** nem cole no chat do Lovable ou no repositório.
 
-## Decisão para você
+## Decisão (15/12/2026)
 
-**Bases com login (SBC) em vários horários:** com até 4 rodadas por dia, o robô entraria no SBC até 4 vezes por dia. Até agora a regra era uma visita por dia por fonte. Sugestão: as bases públicas rodam em todos os horários, e as com login só no primeiro horário do dia.
+**Bases com login (SBC) em vários horários:** rodam em **todos** os horários, como as públicas. Com 4 horários, o robô entra no SBC até 4 vezes por dia. Se o SBC reclamar ou derrubar sessão de alguém do time, voltamos para uma vez por dia.
