@@ -22,7 +22,9 @@ Os nomes dos menus podem variar um pouco conforme a versão e o idioma do Teams.
 
 Até aqui o fluxo já posta no canal. Falta o e-mail.
 
-## 3. Incluir o e-mail
+## 3. Incluir o e-mail (opcional; fora por enquanto, decisão de 15/12/2026)
+
+Pule este passo por enquanto. Os avisos vão só para o Teams. A mensagem já leva `assunto` e `html`; quando o e-mail entrar, é só incluir a ação abaixo no fluxo, sem mudar nada na automação.
 
 1. Abra o fluxo para edição: no app **Workflows** do Teams, ou em [make.powerautomate.com](https://make.powerautomate.com) → **Meus fluxos** → *Avisos das bases (QA Hub)* → **Editar**.
 2. No gatilho (o primeiro bloco, *Quando uma solicitação de webhook do Teams for recebida*), confira se **"Quem pode disparar o fluxo"** está como **Qualquer pessoa**. A automação chama de fora da empresa, e a proteção é o próprio endereço.
@@ -50,7 +52,7 @@ No terminal, na pasta do QA Hub. O comando pede o endereço sem mostrar na tela 
 read -rsp "Endereço do fluxo: " URL && echo && curl -sS -o /dev/null -w "HTTP %{http_code}\n" -X POST "$URL" -H "Content-Type: application/json" --data @docs/exemplos/aviso-bases-teste.json; unset URL
 ```
 
-Deve aparecer **HTTP 202** (ou 200). Em até um minuto, chega no canal o cartão "🧪 Bases de preços: teste do aviso", e o e-mail com o mesmo assunto chega para os destinatários.
+Deve aparecer **HTTP 202** (ou 200). Em até um minuto, chega no canal o cartão "🧪 Bases de preços: teste do aviso" (e o e-mail, se você fez o passo 3).
 
 Se não chegar, abra o fluxo em **make.powerautomate.com → Meus fluxos → Histórico de execuções**. Lá aparece qual passo falhou.
 
@@ -60,5 +62,5 @@ Quando eu mandar o prompt da fase 3 (função `bases-notificar`), o Lovable vai 
 
 ## O que me mandar
 
-- Se o teste chegou no canal e no e-mail (sim ou não, e o print do erro se der).
+- Se o teste chegou no canal (sim ou não, e o print do erro se der).
 - Se o Teams não mostrou a opção **Fluxos de trabalho** ou o modelo do passo 2. Nesse caso, provavelmente o TI bloqueou e é preciso pedir liberação.
