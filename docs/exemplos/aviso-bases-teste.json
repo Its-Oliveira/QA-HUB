@@ -1,0 +1,20 @@
+{
+  "type": "message",
+  "assunto": "[QA Hub] Bases de preços: teste do aviso",
+  "html": "<p><b>Bases de preços: teste do aviso</b></p><p>Se você recebeu este e-mail, o fluxo do Teams está funcionando. Nenhuma base foi checada.</p>",
+  "attachments": [
+    {
+      "contentType": "application/vnd.microsoft.card.adaptive",
+      "contentUrl": null,
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "type": "AdaptiveCard",
+        "version": "1.4",
+        "body": [
+          { "type": "TextBlock", "text": "🧪 Bases de preços: teste do aviso", "weight": "Bolder", "size": "Medium", "wrap": true },
+          { "type": "TextBlock", "text": "Se esta mensagem apareceu no canal, o fluxo está funcionando. Nenhuma base foi checada.", "wrap": true }
+        ]
+      }
+    }
+  ]
+}
