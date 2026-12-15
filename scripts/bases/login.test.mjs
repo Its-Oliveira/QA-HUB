@@ -35,3 +35,19 @@ describe("checagem das bases do Brasil", () => {
     expect(await pedirChecagemBrasil({ url: "https://x/fn", segredo: "s", execucaoId: "7", fetchImpl })).toMatchObject({ ok: false, motivo: "HTTP 421: rodando em us-east-1" });
   });
 });
+
+describe("aviso no Teams", () => {
+  it("manda o id da rodada, o horário e a conclusão; nunca recebe o endereço do fluxo", async () => {
+    const { pedirAviso } = await import("./notificar.mjs");
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ ok: true, titulo: "✅ Bases de preços: rodou tudo certo" })));
+    const r = await pedirAviso({ url: "https://x/fn", segredo: "s", execucaoId: "9", evento: "schedule", horario: "08:00", conclusao: "success", runUrl: "https://github.com/a/b/actions/runs/9", fetchImpl });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ execucao_id: "9", evento: "schedule", horario: "08:00", conclusao: "success", run_url: "https://github.com/a/b/actions/runs/9" });
+    expect(r).toEqual({ ok: true, titulo: "✅ Bases de preços: rodou tudo certo" });
+  });
+
+  it("secret ainda não configurado vira aviso, não erro", async () => {
+    const { pedirAviso } = await import("./notificar.mjs");
+    const fetchImpl = async () => new Response(JSON.stringify({ ok: false, motivo: "secret BASES_NOTIFICACAO_URL não configurado" }));
+    expect(await pedirAviso({ url: "https://x/fn", segredo: "s", execucaoId: "9", evento: "schedule", conclusao: "success", fetchImpl })).toEqual({ ok: false, motivo: "secret BASES_NOTIFICACAO_URL não configurado" });
+  });
+});

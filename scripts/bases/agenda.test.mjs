@@ -64,7 +64,7 @@ describe("vários horários", () => {
   });
 
   it("se o GitHub pular o primeiro, roda uma vez só pelo mais recente", () => {
-    expect(deveRodar({ ...dois, agora: em("17:07"), ultimaChecagemEm: "2026-12-02T17:05:00Z" })).toMatchObject({ rodar: true, motivo: "horário agendado: 14:00" });
+    expect(deveRodar({ ...dois, agora: em("17:07"), ultimaChecagemEm: "2026-12-02T17:05:00Z" })).toMatchObject({ rodar: true, motivo: "horário agendado: 14:00", horario: "14:00" });
   });
 
   it("antes do primeiro horário do dia não roda", () => {

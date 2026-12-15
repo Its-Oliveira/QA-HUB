@@ -82,6 +82,17 @@ jobs:
           BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
         run: node scripts/bases/brasil.mjs
 
+      # Aviso da rodada no canal do Teams (sempre, mesmo se um passo anterior falhar). O endereço do
+      # fluxo fica só no Supabase (secret BASES_NOTIFICACAO_URL): aqui só sai o título do aviso.
+      - name: Avisar no Teams
+        if: always() && (github.event_name != 'schedule' || steps.agenda.outputs.rodar == 'true')
+        env:
+          BASES_NOTIFICAR_URL: https://kdmruvwgxepwiwppuzlj.supabase.co/functions/v1/bases-notificar
+          BASES_WEBHOOK_SECRET: ${{ secrets.BASES_WEBHOOK_SECRET }}
+          BASES_HORARIO: ${{ steps.agenda.outputs.horario }}
+          BASES_CONCLUSAO: ${{ job.status }}
+        run: node scripts/bases/notificar.mjs
+
       - name: Salvar estado
         if: always() && hashFiles('saida-bases/estado.json') != ''
         uses: actions/cache/save@v4

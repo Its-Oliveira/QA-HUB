@@ -20,16 +20,17 @@ Os nomes dos menus podem variar um pouco conforme a versão e o idioma do Teams.
 5. O Teams mostra um **endereço (URL)**. **Guarde esse endereço em lugar seguro.** Ele funciona como senha: quem tiver o endereço posta no canal.
    - Não me mande, não cole no chat do Lovable e não coloque no repositório.
 
-Até aqui o fluxo já posta no canal. Falta o e-mail.
+6. Abra o fluxo para edição (no app **Workflows** do Teams, ou em [make.powerautomate.com](https://make.powerautomate.com) → **Meus fluxos**). No gatilho (*Quando uma solicitação de webhook do Teams for recebida*), confira se **"Quem pode disparar o fluxo"** está como **Qualquer pessoa**. A automação chama de fora da empresa, e a proteção é o próprio endereço. Salve se mudou.
+
+Até aqui o fluxo já posta no canal.
 
 ## 3. Incluir o e-mail (opcional; fora por enquanto, decisão de 15/12/2026)
 
 Pule este passo por enquanto. Os avisos vão só para o Teams. A mensagem já leva `assunto` e `html`; quando o e-mail entrar, é só incluir a ação abaixo no fluxo, sem mudar nada na automação.
 
-1. Abra o fluxo para edição: no app **Workflows** do Teams, ou em [make.powerautomate.com](https://make.powerautomate.com) → **Meus fluxos** → *Avisos das bases (QA Hub)* → **Editar**.
-2. No gatilho (o primeiro bloco, *Quando uma solicitação de webhook do Teams for recebida*), confira se **"Quem pode disparar o fluxo"** está como **Qualquer pessoa**. A automação chama de fora da empresa, e a proteção é o próprio endereço.
-3. Logo depois do gatilho, clique em **+ → Adicionar uma ação**, procure **Office 365 Outlook** e escolha **Enviar um email (V2)**.
-4. Preencha:
+1. Abra o fluxo para edição (como no passo 2.6).
+2. Logo depois do gatilho, clique em **+ → Adicionar uma ação**, procure **Office 365 Outlook** e escolha **Enviar um email (V2)**.
+3. Preencha:
    - **Para:** os e-mails de quem recebe, separados por ponto e vírgula, ou uma lista de distribuição.
    - **Assunto:** clique no campo, abra **Expressão** (*fx*), cole e confirme:
      ```
@@ -40,7 +41,7 @@ Pule este passo por enquanto. Os avisos vão só para o Teams. A mensagem já le
      triggerBody()?['html']
      ```
    - Em **Mostrar opções avançadas**, se aparecer **"É HTML"**, marque **Sim**.
-5. **Salve** o fluxo.
+4. **Salve** o fluxo.
 
 O cartão do canal sai do campo `attachments` e o e-mail sai dos campos `assunto` e `html`. É isso que a automação vai mandar (exemplo em `docs/exemplos/aviso-bases-teste.json`).
 
@@ -58,7 +59,7 @@ Se não chegar, abra o fluxo em **make.powerautomate.com → Meus fluxos → His
 
 ## 5. Guardar o endereço no QA Hub
 
-Quando eu mandar o prompt da fase 3 (função `bases-notificar`), o Lovable vai abrir o formulário do secret **`BASES_NOTIFICACAO_URL`**. Cole o endereço **só nesse formulário**.
+Ao mandar `docs/bases-avisos-teams-lovable.md`, o Lovable vai abrir o formulário do secret **`BASES_NOTIFICACAO_URL`**. Cole o endereço **só nesse formulário**.
 
 ## O que me mandar
 

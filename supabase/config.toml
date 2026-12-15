@@ -28,3 +28,6 @@ verify_jwt = false
 
 [functions.bases-coletor-br]
 verify_jwt = false
+
+[functions.bases-notificar]
+verify_jwt = false

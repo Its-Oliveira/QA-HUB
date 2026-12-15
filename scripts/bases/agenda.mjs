@@ -5,7 +5,7 @@
 // por dia, na primeira hora cheia a partir dele (o GitHub atrasa agendamentos em horários de pico).
 // Sem dependências: roda antes do npm install, para a hora que não roda terminar em segundos.
 //
-// Saída: escreve rodar=true|false em $GITHUB_OUTPUT.
+// Saída: escreve rodar=true|false e horario=HH:00 (o horário que disparou) em $GITHUB_OUTPUT.
 
 import { appendFileSync } from "node:fs";
 
@@ -45,7 +45,7 @@ export function deveRodar({ agora, horas, ativa, ultimaChecagemEm }) {
     const proximo = horas.find((h) => h > agoraHora);
     return { rodar: false, motivo: `a checagem das ${hh(hora)} já rodou${proximo !== undefined ? `; próxima às ${hh(proximo)}` : ""}` };
   }
-  return { rodar: true, motivo: `horário agendado: ${hh(hora)}` };
+  return { rodar: true, motivo: `horário agendado: ${hh(hora)}`, horario: hh(hora) };
 }
 
 async function lerAgenda() {
@@ -70,10 +70,10 @@ async function main() {
     // Sem a agenda, mantém o comportamento antigo: uma vez por dia, na rodada das 08h.
     console.log(`::warning title=Agenda das bases::não consegui ler o horário no QA Hub (${e.message}); usando ${HORA_PADRAO}:00`);
     const rodar = horaBrasilia(agora).hora === HORA_PADRAO;
-    decisao = { rodar, motivo: rodar ? "horário padrão" : `fora do horário padrão (${HORA_PADRAO}:00)` };
+    decisao = { rodar, motivo: rodar ? "horário padrão" : `fora do horário padrão (${HORA_PADRAO}:00)`, horario: rodar ? hh(HORA_PADRAO) : undefined };
   }
   console.log(`${decisao.rodar ? "Rodar" : "Pular"}: ${decisao.motivo}.`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `rodar=${decisao.rodar}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `rodar=${decisao.rodar}\nhorario=${decisao.horario ?? ""}\n`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
